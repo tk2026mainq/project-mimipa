@@ -1,11 +1,11 @@
-import { createDescriptionScorer } from './embeddings.js';
+import { createNameScorer } from './embeddings.js';
 
-let scoreDescriptions;
+let scoreNames;
 
 self.onmessage = async ({ data: { id, text, positions } }) => {
   const progress = stage => self.postMessage({ id, type: 'progress', stage });
   try {
-    if (!scoreDescriptions) {
+    if (!scoreNames) {
       progress('loading');
       const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');
       env.allowLocalModels = false;
@@ -14,10 +14,10 @@ self.onmessage = async ({ data: { id, text, positions } }) => {
       const extractor = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small', {
         device: 'wasm', dtype: 'q8'
       });
-      scoreDescriptions = createDescriptionScorer(extractor);
+      scoreNames = createNameScorer(extractor);
     }
     progress('computing');
-    const scores = await scoreDescriptions(text, positions);
+    const scores = await scoreNames(text, positions);
     self.postMessage({ id, type: 'result', scores });
   } catch {
     // 오류나 입력 원문을 콘솔·네트워크로 내보내지 않습니다.

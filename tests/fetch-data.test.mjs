@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSpecialties, download, EligibilityIndex, joinReport, makeRedactor, parseFields, parsePage, writeEligibility } from '../scripts/fetch-data.mjs';
+import { buildSpecialties, download, EligibilityIndex, joinReport, makeRedactor, parseFields, parsePage, writeEligibility, readCache, main } from '../scripts/fetch-data.mjs';
 
 function page(pageNo, totalCount, fields = '') {
   const count = Math.min(1000, totalCount - (pageNo - 1) * 1000);
@@ -122,25 +122,55 @@ test('a reflected credential is neither cached nor logged', async () => {
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('large eligibility output splits by branch with resolvable relative paths and intact details', async () => {
+test('eligibility is always chunked, preserves exact name/code associations and retires old outputs', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mimipa-split-test-'));
   try {
     const index = new EligibilityIndex();
-    index.add(['육군', '공군'].map(branch => ({ gtcdNm1: branch, gtcdNm2: '공학과', gsteukgiCd: '001', gsteukgiNm: '통신', gubun: '전공', jgmyeonheoDg: ' ', jjganjeopGbcd: '직접' })));
-    const output = index.output({ totalCount: 2, complete: true });
-    await writeEligibility(output, makeRedactor('test-only'), root, 1);
-    const manifest = JSON.parse(await readFile(join(root, 'data/eligibility.json'), 'utf8'));
-    assert.equal(manifest.split, true);
-    assert.deepEqual(manifest.군, ['공군', '육군']);
-    for (const [branch, file] of Object.entries(manifest.files)) {
-      const text = await readFile(join(root, 'data', file.path), 'utf8');
-      assert.equal(Buffer.byteLength(text), file.bytes);
-      const { meta, 군, format, ...data } = JSON.parse(text);
-      assert.equal(군, branch);
-      assert.equal(meta.totalCount, 2);
-      assert.equal(format.detailTypes[2], 'jgmyeonheoDg');
-      assert.deepEqual(data, JSON.parse(JSON.stringify(output.branches[branch])));
+    index.add(['육군', '공군'].flatMap(branch => [
+      { gtcdNm1: branch, gtcdNm2: '공학과', gsteukgiCd: '001', gsteukgiNm: '통신', gubun: '전공', jgmyeonheoDg: ' ', jjganjeopGbcd: '직접' },
+      { gtcdNm1: branch, gtcdNm2: '공학과', gsteukgiCd: '001', gsteukgiNm: '다른명칭', gubun: '자격', jjganjeopGbcd: '간접' }
+    ]));
+    const output = index.output({ totalCount: 4, complete: true });
+    const manifest = await writeEligibility(output, makeRedactor('test-only'), root, 1500);
+    const { createDataStore } = await import('../js/data.js');
+    const requests = [];
+    const store = createDataStore(async path => { requests.push(path); return JSON.parse(await readFile(join(root, 'data', path), 'utf8')); });
+    for (const branch of ['육군', '공군']) {
+      assert.deepEqual(await store.names(manifest, branch, '전공'), ['공학과']);
+      const rows = await store.lookup(manifest, branch, { name: '공학과', type: '전공' });
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].specialty, '통신');
+      assert.equal(rows[0].grade, ' ');
+      const more = await store.lookup(manifest, branch, { name: '공학과', type: '자격' });
+      assert.equal(more[0].specialty, '다른명칭');
+      assert.equal(more[0].relation, '간접');
+      assert.equal(requests.filter(p => p.startsWith(`eligibility/${branch}/`) && /\/\d+\.json$/.test(p)).length, 1);
     }
+    await assert.rejects(readFile(join(root, 'data/eligibility.json')), { code: 'ENOENT' });
+    await assert.rejects(readFile(join(root, 'data/eligibility/육군.json')), { code: 'ENOENT' });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('build-only uses complete cache without .env or network and preserves fetch times', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mimipa-build-test-'));
+  try {
+    const fields = '<gtcdNm1>육군</gtcdNm1><gtcdNm2>공학과</gtcdNm2><gsteukgiCd>001</gsteukgiCd><gsteukgiNm>통신</gsteukgiNm><gubun>전공</gubun>';
+    const meta = await download('d2', { root, key: 'test-only', redact: makeRedactor('test-only'), delayMs: 0, onProgress: () => {}, fetchImpl: async () => new Response(page(1, 1, fields)) }, () => {});
+    const manifestPath = join(root, 'data/raw/d2/manifest.json');
+    const before = await readFile(manifestPath, 'utf8');
+    await main(['--build-only', '--only=d2'], { root, fetchImpl: () => assert.fail('build-only network access') });
+    const built = JSON.parse(await readFile(join(root, 'data/eligibility/index.json'), 'utf8'));
+    assert.deepEqual(built.meta, meta);
+    assert.equal(await readFile(manifestPath, 'utf8'), before);
+    const partial = JSON.parse(before); partial.complete = false;
+    await writeFile(manifestPath, JSON.stringify(partial));
+    await assert.rejects(readCache('d2', () => {}, root), /완성 캐시/);
+    partial.complete = true; partial.pages[1].rows = 2;
+    await writeFile(manifestPath, JSON.stringify(partial));
+    await assert.rejects(readCache('d2', () => {}, root), /행 수/);
+    await writeFile(manifestPath, before);
+    await writeFile(join(root, 'data/raw/d2/00001.xml'), 'broken');
+    await assert.rejects(readCache('d2', () => {}, root), /체크섬/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

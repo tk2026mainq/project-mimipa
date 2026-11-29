@@ -1,22 +1,58 @@
-// 공식 지원 자격과 무관한 탐색용 일치 개수입니다. 입력 배열은 변경하지 않습니다.
-export function matchPositions(positions, conditions = {}) {
-  const { major = '', certificates = [], interests = [], branch = '육군' } = conditions;
-  const selectedCertificates = new Set(certificates);
-  const selectedInterests = new Set(interests);
-  const hasConditions = Boolean(major || selectedCertificates.size || selectedInterests.size);
-  return positions
-    .filter(position => position.군종 === branch)
-    .map(position => {
-      const reasons = [];
-      if (major && position.관련전공.includes(major)) reasons.push(`전공 일치: ${major}`);
-      for (const certificate of new Set(position.관련자격)) {
-        if (selectedCertificates.has(certificate)) reasons.push(`자격·면허 일치: ${certificate}`);
-      }
-      if (selectedInterests.has(position.분야)) reasons.push(`관심 업무 일치: ${position.분야}`);
-      return { position, score: reasons.length, reasons };
-    })
-    .filter(result => !hasConditions || result.score > 0)
-    .sort((a, b) => b.score - a.score);
+export const BRANCHES = ['육군', '해군', '공군', '해병'];
+export const FALLBACK = {
+  unknown: '확인 필요',
+  empty: '선택한 전공·자격과 일치하는 공식 연결을 확인하지 못했습니다. 지원 불가라는 뜻은 아닙니다. 병무청 지원가능분야 검색에서 확인해 주세요.',
+  links: '이 특기의 인정 목록을 확인하지 못했습니다. 병무청 지원요건 검색에서 전공·자격을 확인해 주세요.',
+  unjoined: '모집 조건 정보와 연결되지 않음',
+  condition: '신체조건의 값·단위·적용 회차를 확인하지 못했습니다. 병무청의 해당 특기 안내를 확인해 주세요.',
+  interview: '면접 여부를 확인할 공식 값을 확보하지 못했습니다. 면접이 없다고 안내할 수 없습니다.',
+  annual: '연간 모집 여부와 현재 접수 가능 여부를 확인하지 못했습니다. 병무청 모집계획에서 접수기간을 확인해 주세요.',
+  schedule: '최신 모집 일정을 확인하지 못했습니다. 날짜를 추정하지 않으며, 병무청 모집계획으로 안내합니다.',
+  work: '확인된 업무 설명 데이터가 없어 업무 내용을 작성할 수 없습니다. 병무청 공식 설명으로 안내합니다.',
+  compare: '두 특기를 같은 기준으로 비교할 자료가 부족합니다. 확인된 항목만 표시하며, 나머지는 공식 안내에서 확인해 주세요.',
+};
+
+export const selectionKey = selection => JSON.stringify([selection.type, selection.name]);
+const sameMeta = (a, b) => a?.complete === true && b?.complete === true &&
+  ['source', 'fetchedAt', 'fetchStartedAt', 'totalCount'].every(key => a[key] === b[key]);
+
+// Explicit report allowlist AND a live exact match. Never fall back to code-only or name-only.
+export function createCatalog(d1, manifest, report) {
+  const reportCurrent = sameMeta(d1.meta, report.sources?.[0]) && sameMeta(manifest.meta, report.sources?.[1]);
+  return BRANCHES.flatMap(branch => (manifest.branches[branch]?.specialties ?? []).flatMap(([code, name]) => {
+    const approved = reportCurrent && report.branches?.[branch]?.matches?.find(m => m.code === code && m.name === name);
+    const matches = approved ? d1.specialties.filter(s => s.군 === branch && s.특기코드 === code && s.특기명 === name && approved.recruitments.includes(s.모집구분)) : [];
+    return (matches.length ? matches : [null]).map(specialty => ({
+      id: JSON.stringify([branch, code, name, specialty?.모집구분 ?? null]),
+      군: branch, 특기코드: code, 특기명: name, 모집구분: specialty?.모집구분 ?? '', specialty,
+    }));
+  }));
+}
+
+export function matchPositions(positions, conditions = {}, rows = []) {
+  const { branch = '육군', selected = [], recruitment = '' } = conditions;
+  const keys = new Set(selected.map(selectionKey));
+  return positions.filter(p => p.군 === branch && (!recruitment || p.모집구분 === recruitment)).map(position => {
+    const links = rows.filter(row => row.branch === branch && row.code === position.특기코드 && row.specialty === position.특기명 && keys.has(selectionKey(row)));
+    const unique = [...new Map(links.map(row => [JSON.stringify(row), row])).values()];
+    return { position, links: unique, score: new Set(unique.map(selectionKey)).size };
+  }).filter(result => !keys.size || result.score > 0).sort((a, b) => b.score - a.score);
+}
+
+export function searchNames(names, query, selected = [], type = '', limit = 30) {
+  // Only autocomplete matching is relaxed; the selected value is always the exact official name.
+  const needle = query.trim().toLocaleLowerCase('ko');
+  if (!needle) return [];
+  const chosen = new Set(selected.filter(s => s.type === type).map(s => s.name));
+  const results = names.filter(name => !chosen.has(name) && name.toLocaleLowerCase('ko').includes(needle));
+  return results.sort((a, b) => Number(b === query) - Number(a === query)).slice(0, limit);
+}
+
+export function latestSchedules(specialty) {
+  const schedules = specialty?.모집일정 ?? [];
+  if (!schedules.length) return [];
+  const latest = [...schedules].sort((a, b) => (b.접수시작 || '').localeCompare(a.접수시작 || ''))[0].접수시작;
+  return schedules.filter(s => s.접수시작 === latest);
 }
 
 // E5의 코사인 유사도 참고 구간입니다. 검증된 정확도나 지원 확률이 아닙니다.
@@ -36,7 +72,7 @@ export function blendSimilarity(results, similarities = {}) {
     return {
       ...result,
       rankingScore: result.score + (similarity + 1) / 4,
-      reasons: [...result.reasons, `AI 설명 유사도: ${bucket}`]
+      aiLabel: `AI 명칭 유사도: ${bucket}`
     };
   }).sort((a, b) => (b.rankingScore ?? b.score) - (a.rankingScore ?? a.score));
 }

@@ -159,3 +159,19 @@ tr > th:first-child { min-width: 130px; width: 150px; max-width: 150px; position
   .form-bottom .actions { width: 100%; }
   .form-bottom .primary { flex: 1; }
 }
+.provenance { display: block; margin: .45rem 0 .8rem; font-size: .75rem; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.raw { white-space: pre-wrap; }
+#name-search { display: block; width: 100%; min-height: 48px; border: 1px solid #9fac9f; border-radius: .55rem; padding: .7rem; }
+#name-type, #branch { margin-bottom: 1rem; }
+.suggestions { padding: 0; margin: .5rem 0; list-style: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: .5rem; }
+.suggestions li { padding: .65rem .8rem; cursor: pointer; border-bottom: 1px solid var(--line); }
+.suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--green-soft); color: var(--green); }
+.chip { border: 1px solid #b8c8bd; min-height: 44px; text-align: left; }
+.selected-names { margin-top: 1rem; }
+.experiment summary { cursor: pointer; font-weight: 700; }
+.evidence { padding-left: 1.1rem; margin: .5rem 0; }
+.evidence details { font-size: .8rem; }
+.detail-panel h2 { margin: 2rem 0 1rem; }
+.detail-panel h2:first-child { margin-top: 0; }
+.candidate h3 { margin-top: .7rem; }
+.candidate .match-reasons { margin-top: 1rem; }

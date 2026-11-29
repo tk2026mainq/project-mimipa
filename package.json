@@ -2,5 +2,5 @@
   "name": "mimipa",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node tests/match.test.mjs" }
+  "scripts": { "test": "node --test tests/*.test.mjs" }
 }

@@ -1,8 +1,10 @@
 // Node 18+, built-in modules only. Never persist request URLs or credentials.
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, rm, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+
+import { nameHash, encodeNames } from '../js/data.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PAGE_SIZE = 1000;
@@ -237,7 +239,7 @@ export class EligibilityIndex {
       if (!b.types.has(type)) b.types.set(type, b.types.size);
       if (!b.names.has(name)) b.names.set(name, { codes: new Set(), edges: new Set() });
       b.names.get(name).codes.add(code);
-      b.names.get(name).edges.add(JSON.stringify([code, b.types.get(type)]));
+      b.names.get(name).edges.add(JSON.stringify([code, b.types.get(type), row.gsteukgiNm]));
     }
   }
   output(meta) {
@@ -261,7 +263,7 @@ export class EligibilityIndex {
     }
     return { meta, 군: sorted(this.branches.keys()), format: {
       detailTypes: ['gubun', 'jjganjeopGbcd', 'jgmyeonheoDg', 'gsjichimId'],
-      details: '자격면허전공명 → detailSets 인덱스', detailSets: '각 집합은 [특기코드, detailTypes 인덱스]의 배열',
+      details: '자격면허전공명 → detailSets 인덱스', detailSets: '각 집합은 [특기코드, detailTypes 인덱스, 특기명]의 배열',
       specialtyNames: '특기코드 → 원문 특기명 배열 (같은 코드의 복수 명칭 보존)',
     }, branches };
   }
@@ -269,17 +271,21 @@ export class EligibilityIndex {
 
 export function joinReport(specialties, eligibility) {
   const all = specialties.specialties;
-  const report = { sources: [specialties.meta, eligibility.meta], method: '군 원문 동일 + 코드/이름 원문 완전 일치. 분모는 D2의 고유 (군, 특기코드, 특기명). D1은 각 그룹의 최신 회차. 모집구분은 D2에 없어 자동 결합하지 않음.', branches: {} };
+  const report = { sources: [specialties.meta, eligibility.meta], method: '군 원문 동일 + 코드/이름 원문 완전 일치. 분모는 D2의 고유 (군, 특기코드, 특기명). D1은 각 그룹의 최신 회차. matches는 군·코드·이름 동시 일치만 허용. D1 모집구분별 조건을 분리해 열람하며 D2의 회차별 인정 여부는 미확인.', branches: {} };
   for (const [branch, data] of Object.entries(eligibility.branches)) {
     const candidates = all.filter(item => item.군 === branch);
-    const result = { d1Entries: candidates.length, d2Codes: Object.keys(data.specialtyNames).length, d2Pairs: 0, code: 0, name: 0, codeAndName: 0, either: 0, uniqueNameCandidate: 0, ambiguousName: 0, codeNameConflicts: [], unmatchedExamples: [] };
+    const result = { d1Entries: candidates.length, d2Codes: Object.keys(data.specialtyNames).length, d2Pairs: 0, code: 0, name: 0, codeAndName: 0, either: 0, uniqueNameCandidate: 0, ambiguousName: 0, matches: [], codeNameConflicts: [], unmatchedExamples: [] };
     for (const [code, names] of Object.entries(data.specialtyNames)) for (const name of names) {
       result.d2Pairs++;
       const codeMatches = candidates.filter(item => item.특기코드 === code);
       const nameMatches = candidates.filter(item => item.특기명 === name);
       if (codeMatches.length) result.code++;
       if (nameMatches.length) result.name++;
-      if (codeMatches.some(item => item.특기명 === name)) result.codeAndName++;
+      const exact = codeMatches.filter(item => item.특기명 === name);
+      if (exact.length) {
+        result.codeAndName++;
+        result.matches.push({ code, name, recruitments: sorted(new Set(exact.map(item => item.모집구분))) });
+      }
       if (codeMatches.length || nameMatches.length) result.either++;
       if (nameMatches.length === 1) result.uniqueNameCandidate++;
       if (nameMatches.length > 1) result.ambiguousName++;
@@ -295,62 +301,159 @@ export function joinReport(specialties, eligibility) {
   return report;
 }
 
-export async function writeEligibility(output, redact, root = ROOT, limitBytes = 8_000_000) {
-  const full = json(output), path = resolve(root, 'data/eligibility.json');
-  if (Buffer.byteLength(full) <= limitBytes) {
-    await atomicWrite(path, full, redact);
-    console.log(`D2 압축 JSON: ${Buffer.byteLength(full)} bytes (단일 파일)`);
-  } else {
-    const files = dict();
-    for (const [branch, data] of Object.entries(output.branches)) {
-      assert(!/[\/\\.\x00-\x1f]/.test(branch), '군 이름에 파일 경로로 쓸 수 없는 문자');
-      const relative = `eligibility/${branch}.json`;
-      const body = json({ meta: output.meta, 군: branch, format: output.format, ...data });
-      await atomicWrite(resolve(root, 'data', relative), body, redact);
-      files[branch] = { path: relative, bytes: Buffer.byteLength(body), rowCount: data.rowCount };
-    }
-    await atomicWrite(path, json({ meta: output.meta, 군: output.군, format: output.format, split: true, files }), redact);
-    console.log(`D2 ${Buffer.byteLength(full)} bytes → 군별 ${Object.keys(files).length}개 파일 분리`);
+// Read-only cache replay: no credential reads, no fetch, no manifest timestamp changes.
+export async function readCache(id, consume, root = ROOT) {
+  const dir = resolve(root, 'data/raw', id);
+  const manifest = JSON.parse(await readFile(resolve(dir, 'manifest.json'), 'utf8'));
+  assert(manifest.version === 1 && manifest.pageSize === PAGE_SIZE && manifest.endpoint === SOURCES[id].endpoint, '캐시 설정 불일치');
+  assert(manifest.complete === true && Number.isSafeInteger(manifest.totalCount), '완성 캐시가 필요합니다');
+  const pageCount = Math.max(1, Math.ceil(manifest.totalCount / PAGE_SIZE));
+  assert(Object.keys(manifest.pages).length === pageCount, '캐시 페이지 수 불일치');
+  const times = [];
+  let rows = 0;
+  for (let n = 1; n <= pageCount; n++) {
+    const entry = manifest.pages[n];
+    assert(entry && Number.isFinite(Date.parse(entry.fetchedAt)), '캐시 페이지 또는 수집 시각 누락');
+    const raw = await readFile(resolve(dir, `${String(n).padStart(5, '0')}.xml`), 'utf8');
+    assert(digest(raw) === entry.sha256, '캐시 체크섬 불일치');
+    const page = parsePage(raw, n, manifest.totalCount);
+    assert(page.rows.length === entry.rows, '캐시 행 수 불일치');
+    consume(page.rows);
+    rows += page.rows.length;
+    times.push(entry.fetchedAt);
   }
+  assert(rows === manifest.totalCount, '전량 행 수 불일치');
+  times.sort();
+  return { source: SOURCES[id].source, fetchedAt: times.at(-1), fetchStartedAt: times[0], totalCount: rows, complete: true, pageSize: PAGE_SIZE, pageCount };
 }
 
-export async function main(args = process.argv.slice(2)) {
-  let only, maxMinutes = 25, delayMs = 150;
+function makeChunk(data, names, pairIds) {
+  const details = dict(), detailSets = [], detailTypes = [], guidelines = dict();
+  const sets = new Map(), types = new Map();
+  for (const name of names) {
+    const oldSet = data.details[name];
+    if (!sets.has(oldSet)) {
+      const edges = data.detailSets[oldSet].map(([code, oldType, specialty]) => {
+        if (!types.has(oldType)) {
+          types.set(oldType, detailTypes.length);
+          const type = data.detailTypes[oldType];
+          detailTypes.push(type);
+          guidelines[type[3]] = data.guidelines[type[3]];
+        }
+        return [pairIds.get(JSON.stringify([code, specialty])), types.get(oldType)];
+      });
+      sets.set(oldSet, detailSets.length);
+      detailSets.push(edges);
+    }
+    details[name] = sets.get(oldSet);
+  }
+  return { details, detailSets, detailTypes, guidelines };
+}
+
+export async function writeEligibility(output, redact, root = ROOT, limitBytes = 300_000) {
+  const manifest = { version: 2, meta: output.meta, hash: 'fnv1a-utf16-mod', format: {
+    names: 'prefix-utf16: [직전 이름과 같은 UTF-16 길이, 나머지 문자열]; 파일마다 초기화',
+    details: '이름 → detailSets 인덱스', detailSets: '[군별 specialties 인덱스, 청크 detailTypes 인덱스]',
+    detailTypes: ['gubun', 'jjganjeopGbcd', 'jgmyeonheoDg', 'gsjichimId'],
+  }, branches: dict() };
+  // Validate all partitions before replacing any published file.
+  const files = new Map();
+  for (const [branch, data] of Object.entries(output.branches)) {
+    assert(!/[\/\\.\x00-\x1f]/.test(branch), '군 이름에 파일 경로로 쓸 수 없는 문자');
+    const specialties = Object.entries(data.specialtyNames).flatMap(([code, names]) => names.map(name => [code, name]));
+    const pairIds = new Map(specialties.map((pair, i) => [JSON.stringify(pair), i]));
+    const names = Object.keys(data.details).sort();
+    let bucketCount = 1, bodies;
+    for (;;) {
+      const buckets = Array.from({ length: bucketCount }, () => []);
+      for (const name of names) buckets[nameHash(name) % bucketCount].push(name);
+      bodies = buckets.map(bucket => json(makeChunk(data, bucket, pairIds)));
+      if (bodies.every(body => Buffer.byteLength(body) <= limitBytes)) break;
+      assert(bucketCount < 65536, '한 이름의 연결이 청크 상한을 넘습니다');
+      bucketCount *= 2;
+    }
+    bodies.forEach((body, i) => files.set(`eligibility/${branch}/${i}.json`, body));
+    const nameFiles = dict();
+    for (const [type, allNames] of Object.entries(data.namesByType)) {
+      assert(!/[\/\\.\x00-\x1f]/.test(type), '구분 경로 오류');
+      // Front coding retains exact official names while reducing repeated Korean prefixes.
+      const partitions = [allNames];
+      for (let i = 0; i < partitions.length; i++) {
+        const part = partitions[i];
+        if (Buffer.byteLength(json({ names: encodeNames(part) })) > Math.min(100_000, limitBytes)) {
+          assert(part.length > 1, '이름 색인 상한 초과');
+          const middle = Math.ceil(part.length / 2);
+          partitions.splice(i, 1, part.slice(0, middle), part.slice(middle));
+          i--;
+        }
+      }
+      nameFiles[type] = partitions.map((part, i) => {
+        const path = `eligibility/${branch}/names-${type}-${i}.json`;
+        const body = json({ names: encodeNames(part) });
+        files.set(path, body);
+        return { path, bytes: Buffer.byteLength(body), count: part.length };
+      });
+    }
+    manifest.branches[branch] = { rowCount: data.rowCount, bucketCount, specialties, nameFiles };
+  }
+  for (const [path, body] of files) await atomicWrite(resolve(root, 'data', path), body, redact);
+  await atomicWrite(resolve(root, 'data/eligibility/index.json'), json(manifest), redact);
+  // Only retire known generated outputs; preserve unrelated user files.
+  for (const branch of Object.keys(manifest.branches)) {
+    await rm(resolve(root, `data/eligibility/${branch}.json`), { force: true });
+    for (const name of await readdir(resolve(root, 'data/eligibility', branch))) {
+      if (/^(?:\d+|names-.+-\d+)\.json$/.test(name) && !files.has(`eligibility/${branch}/${name}`)) {
+        await rm(resolve(root, 'data/eligibility', branch, name));
+      }
+    }
+  }
+  await rm(resolve(root, 'data/eligibility.json'), { force: true });
+  console.log(`D2: ${files.size}개 색인/청크, ${[...files.values()].reduce((n, v) => n + Buffer.byteLength(v), Buffer.byteLength(json(manifest)))} bytes, 최대 청크 ${Math.max(...[...files.entries()].filter(([p]) => /\/\d+\.json$/.test(p)).map(([,v]) => Buffer.byteLength(v)))} bytes`);
+  return manifest;
+}
+
+export async function main(args = process.argv.slice(2), { root = ROOT, fetchImpl } = {}) {
+  let only, buildOnly = false, maxMinutes = 25, delayMs = 150;
   for (const arg of args) {
-    if (/^--only=d[12]$/.test(arg)) only = arg.slice(7);
+    if (arg === '--build-only') buildOnly = true;
+    else if (/^--only=d[12]$/.test(arg)) only = arg.slice(7);
     else if (/^--max-minutes=\d+(\.\d+)?$/.test(arg)) maxMinutes = Number(arg.split('=')[1]);
     else if (/^--delay-ms=\d+$/.test(arg)) delayMs = Number(arg.split('=')[1]);
-    else if (arg === '--help') { console.log('node scripts/fetch-data.mjs [--only=d1|d2] [--max-minutes=25] [--delay-ms=150]'); return; }
+    else if (arg === '--help') { console.log('node scripts/fetch-data.mjs [--build-only] [--only=d1|d2] [--max-minutes=25] [--delay-ms=150]'); return; }
     else throw new Error('알 수 없는 인수. --help를 확인하세요.');
   }
   assert(maxMinutes > 0 && maxMinutes <= 25 && delayMs >= 50, '시간 제한은 0 초과 25분 이하, 지연은 50ms 이상이어야 합니다');
-  const env = await readFile(resolve(ROOT, '.env'), 'utf8');
-  let key = env.match(/^DATA_GO_KR_KEY=(.*)$/m)?.[1].trim();
-  if (key && ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'")))) key = key.slice(1, -1);
-  assert(key, '.env에 DATA_GO_KR_KEY가 없습니다');
+  let key = '';
+  if (!buildOnly) {
+    const env = await readFile(resolve(root, '.env'), 'utf8');
+    key = env.match(/^DATA_GO_KR_KEY=(.*)$/m)?.[1].trim();
+    if (key && ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'")))) key = key.slice(1, -1);
+    assert(key, '.env에 DATA_GO_KR_KEY가 없습니다');
+  }
   const redact = makeRedactor(key);
   try {
-    const options = { key, redact, maxMinutes, delayMs };
+    const options = { key, redact, root, fetchImpl, maxMinutes, delayMs };
+    const collect = (id, consume) => buildOnly ? readCache(id, consume, root) : download(id, options, consume);
     let specialties;
     if (!only || only === 'd1') {
       const rows = [];
-      const meta = await download('d1', options, page => rows.push(...page));
+      const meta = await collect('d1', page => rows.push(...page));
       specialties = buildSpecialties(rows, meta);
-      await atomicWrite(resolve(ROOT, 'data/specialties.json'), json(specialties), redact);
+      await atomicWrite(resolve(root, 'data/specialties.json'), json(specialties), redact);
       console.log(`D1 완료: 원본 ${meta.totalCount}행 → 최신 특기 ${specialties.specialties.length}개`);
     }
     if (!only || only === 'd2') {
       const index = new EligibilityIndex();
-      const meta = await download('d2', options, page => index.add(page));
+      const meta = await collect('d2', page => index.add(page));
       const output = index.output(meta);
-      await writeEligibility(output, redact);
+      await writeEligibility(output, redact, root);
       if (!specialties) {
-        try { specialties = JSON.parse(await readFile(resolve(ROOT, 'data/specialties.json'), 'utf8')); }
+        try { specialties = JSON.parse(await readFile(resolve(root, 'data/specialties.json'), 'utf8')); }
         catch (e) { if (e.code !== 'ENOENT') throw e; }
       }
       if (specialties) {
         const report = joinReport(specialties, output);
-        await atomicWrite(resolve(ROOT, 'data/join-report.json'), json(report), redact);
+        await atomicWrite(resolve(root, 'data/join-report.json'), json(report), redact);
         console.log(`D1/D2 매칭: ${JSON.stringify(report.total)}`);
       } else console.log('D1 사본이 없어 결합률 계산 생략. D1 수집 후 D2 캐시로 재실행하세요.');
       console.log(`D2 완료: ${meta.totalCount}행, ${output.군.length}개 군`);
