@@ -36,7 +36,31 @@ export function matchPositions(positions, conditions = {}, rows = []) {
     const links = rows.filter(row => row.branch === branch && row.code === position.특기코드 && row.specialty === position.특기명 && keys.has(selectionKey(row)));
     const unique = [...new Map(links.map(row => [JSON.stringify(row), row])).values()];
     return { position, links: unique, score: new Set(unique.map(selectionKey)).size };
-  }).filter(result => !keys.size || result.score > 0).sort((a, b) => b.score - a.score);
+  }).filter(result => !keys.size || result.score > 0).sort(compareCandidates);
+}
+
+const relationPriority = result => result.links.some(row => row.relation === '직접') ? 2
+  : result.links.some(row => row.relation === '간접') ? 1 : 0;
+
+// Presentation order only: an exact approved join is never an eligibility judgment.
+export function compareCandidates(a, b) {
+  return Number(Boolean(b.position.specialty)) - Number(Boolean(a.position.specialty)) ||
+    relationPriority(b) - relationPriority(a) || b.score - a.score ||
+    (b.rankingScore ?? b.score) - (a.rankingScore ?? a.score);
+}
+
+export function filterCandidates(results, { recruitment = '', joinedOnly = false } = {}) {
+  return results.filter(({ position }) => (!joinedOnly || position.specialty) &&
+    (!recruitment || position.모집구분 === recruitment));
+}
+
+// Counts use the same name-matched pool; the toggle narrows that pool before chips count it.
+export function recruitmentGroups(results, joinedOnly = false) {
+  const counts = new Map();
+  for (const { position } of filterCandidates(results, { joinedOnly })) {
+    if (position.모집구분) counts.set(position.모집구분, (counts.get(position.모집구분) ?? 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b, 'ko'));
 }
 
 export function searchNames(names, query, selected = [], type = '', limit = 30) {
@@ -63,7 +87,7 @@ export function similarityBucket(similarity) {
   return '낮음';
 }
 
-// 규칙으로 추린 후보만 받습니다. AI 가산값은 0~0.5로 일치 개수 1개를 넘지 않습니다.
+// AI breaks ties only after joined status, direct/indirect relation and linked-name count.
 export function blendSimilarity(results, similarities = {}) {
   return results.map(result => {
     const similarity = similarities?.[result.position.id];
@@ -74,7 +98,7 @@ export function blendSimilarity(results, similarities = {}) {
       rankingScore: result.score + (similarity + 1) / 4,
       aiLabel: `AI 명칭 유사도: ${bucket}`
     };
-  }).sort((a, b) => (b.rankingScore ?? b.score) - (a.rankingScore ?? a.score));
+  }).sort(compareCandidates);
 }
 
 export function cosineSimilarity(left, right) {
