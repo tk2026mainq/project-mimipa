@@ -61,5 +61,6 @@ node tests/match.test.mjs
 - `data/positions.json` 보직 예시 데이터
 - `data/options.json` 입력 선택지
 - `tests/match.test.mjs` 외부 의존성 없는 Node 테스트
-- `docs/01_기획.md` 1차 기획
+- `docs/00_기준문서.md` **작업 판단 기준** (요구사항, 범위, 출처)
+- `docs/01_기획.md` 기획과 AI 구현 세부
 - `docs/02_데이터형식.md` 데이터 형식·추가·검증 방법
