@@ -6,3 +6,6 @@
 .env
 .env.*
 !.env.example
+
+# API 원본 페이지와 이어받기 상태 (공개 JSON만 버전 관리)
+data/raw/
