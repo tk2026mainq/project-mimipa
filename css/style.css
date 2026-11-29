@@ -17,8 +17,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 a { color: var(--green); text-underline-offset: .22em; }
-button, input, select { font: inherit; }
-button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button, input, select, textarea { font: inherit; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled, input:disabled { cursor: not-allowed; }
 :focus-visible { outline: 3px solid #b2670e; outline-offset: 4px; }
@@ -65,6 +65,11 @@ legend { padding: 0 .25rem; font-weight: 700; font-size: 1.05rem; }
 .field-title { display: block; font-weight: 700; font-size: 1.05rem; }
 .optional { font-weight: 400; margin-left: .4rem; }
 .hint { margin: .25rem 0 1rem; }
+textarea { display: block; width: 100%; min-height: 110px; resize: vertical; border: 1px solid #9fac9f; border-radius: .55rem; padding: .8rem; color: var(--text); background: white; }
+#work-text-privacy { margin: .65rem 0 0; }
+.ai-status { margin-bottom: 1.5rem; }
+.ai-status .hint { margin: .5rem 0; }
+.ai-status .button { margin-top: .5rem; }
 select { display: block; width: 100%; min-height: 48px; border: 1px solid #9fac9f; border-radius: .55rem; padding: .65rem 2.5rem .65rem .8rem; color: var(--text); background-color: white; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23294b3b' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; }
 .branch-field { padding: 0; border: 0; margin-top: 1.7rem; }
 .branch-field legend { padding: 0; margin-bottom: .75rem; }

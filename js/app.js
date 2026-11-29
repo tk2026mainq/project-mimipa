@@ -1,11 +1,19 @@
-import { matchPositions, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
+import { matchPositions, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
+import { createSimilarityClient } from './ai.js';
 
 const main = document.querySelector('#main');
 const storageKey = 'mimipa.compare.v1';
 let positions = [];
 let options;
 let compared = [];
-let conditions = { major: '', certificates: [], interests: [], branch: '육군' };
+const emptyConditions = () => ({ major: '', certificates: [], interests: [], branch: '육군', workText: '' });
+let conditions = emptyConditions();
+const aiClient = createSimilarityClient();
+let ai;
+const aiExplanation = 'AI 설명 유사도는 입력 문장과 보직 설명이 얼마나 비슷한지에 대한 AI 추정이며, 지원 자격을 뜻하지 않습니다.';
+const aiProgressMessage = stage => stage === 'computing'
+  ? 'AI가 입력 문장과 보직 설명을 비교하고 있어요. 현재는 기본 조건 결과를 보여드려요.'
+  : 'AI 모델을 불러오고 있어요. 첫 사용에는 시간이 걸릴 수 있어요. 현재는 기본 조건 결과를 보여드려요.';
 let announcementTimer;
 let announcementHideTimer;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -71,6 +79,58 @@ function checkboxes(values, name, selected) {
   return values.map(value => `<label class="choice"><input type="checkbox" name="${name}" value="${escape(value)}" ${selected.includes(value) ? 'checked' : ''}><span>${escape(value)}</span></label>`).join('');
 }
 
+function clearAI() {
+  const wasLoading = ai?.status === 'loading';
+  ai = undefined;
+  if (wasLoading) aiClient.cancel();
+}
+
+function ensureAI() {
+  const text = conditions.workText.trim();
+  if (!text || ai?.text === text || !matchPositions(positions, conditions).length) return;
+  const job = ai = { text, status: 'loading', stage: 'loading', scores: null };
+  if (navigator.onLine === false) { job.status = 'failed'; return; }
+  aiClient.score(text, positions, stage => {
+    if (ai !== job || job.status !== 'loading') return;
+    job.stage = stage;
+    const message = document.querySelector('#ai-status-message');
+    if (message) message.textContent = aiProgressMessage(stage);
+  }).then(scores => {
+    if (ai !== job || job.status !== 'loading') return;
+    job.status = 'ready';
+    job.scores = scores;
+    if (location.hash === '#/candidates') {
+      render(false);
+      announce('AI 설명 유사도를 반영했습니다. 조건 일치 개수가 같은 후보 안에서 순서를 조정했어요.');
+    }
+  }).catch(() => {
+    if (ai !== job || job.status !== 'loading') return;
+    job.status = 'failed';
+    if (location.hash === '#/candidates') {
+      render(false);
+      announce('AI를 사용할 수 없어 기본 조건 결과를 보여드려요.');
+    }
+  });
+}
+
+function renderAIStatus(hasResults) {
+  if (!conditions.workText.trim()) return '';
+  let message;
+  let action = '';
+  if (!hasResults) message = '조건에 맞는 후보가 없어 AI 설명 비교를 실행하지 않았어요.';
+  else if (ai?.status === 'loading') {
+    message = aiProgressMessage(ai.stage);
+    action = '<button type="button" class="button secondary" data-ai-skip>AI 중단하고 기본 결과 보기</button>';
+  } else if (ai?.status === 'ready') message = 'AI 설명 유사도를 반영했어요. 조건 일치 개수가 같을 때 설명이 더 비슷한 후보를 먼저 보여드려요.';
+  else {
+    message = ai?.status === 'skipped'
+      ? 'AI 비교를 중단했어요. 기본 조건 결과를 보여드려요.'
+      : '연결 상태나 브라우저 환경 때문에 AI를 사용할 수 없어 기본 조건 결과를 보여드려요.';
+    action = '<button type="button" class="button secondary" data-ai-retry>AI 다시 시도</button>';
+  }
+  return `<aside class="panel ai-status"><p id="ai-status-message" role="status">${message}</p><p class="hint">${aiExplanation} 높음·보통·낮음은 설명 비교용 참고 구간입니다.</p>${action}</aside>`;
+}
+
 function renderHome() {
   return `<section class="hero">
     <div><span class="eyebrow">입대 준비, 내 조건에서 시작하기</span><h1>나에게 맞는 업무,<br>어떤 보직이 있을까?</h1><p class="hero-description">전공과 자격, 관심 있는 일을 골라 보세요.<br>관련 보직 후보를 살펴보고, 최대 3개를 나란히 비교할 수 있어요.</p></div>
@@ -84,17 +144,21 @@ function renderHome() {
       <fieldset class="branch-field"><legend>희망 군종</legend><div class="choices">${options.군종.map(branch => `<label class="choice ${branch.사용가능 ? '' : 'unavailable'}"><input type="radio" name="branch" value="${escape(branch.이름)}" ${branch.사용가능 ? 'checked' : 'disabled'}><span>${escape(branch.이름)}${branch.사용가능 ? '' : ' <small>준비 중</small>'}</span></label>`).join('')}</div></fieldset></section>
       <fieldset class="panel"><legend>관심 업무 분야 <span class="optional">복수 선택</span></legend><p class="hint">해 보고 싶은 업무를 골라 주세요.</p><div class="choices">${checkboxes(options.관심분야, 'interests', conditions.interests)}</div></fieldset>
       <fieldset class="panel full-width"><legend>자격·면허 <span class="optional">복수 선택</span></legend><p class="hint">보유한 항목을 선택해 주세요. 목록은 탐색용이며 공식 인정 자격 목록이 아닙니다.</p><div class="choices">${checkboxes(options.자격면허, 'certificates', conditions.certificates)}</div></fieldset>
+      <section class="panel full-width"><label class="field-title" for="work-text">하고 싶은 일을 자유롭게 적어 주세요 <span class="optional">선택</span></label><p class="hint" id="work-text-hint">예: 컴퓨터로 문제를 해결하는 일 · 최대 500자<br>${aiExplanation}</p><textarea id="work-text" name="workText" rows="3" maxlength="500" placeholder="컴퓨터로 문제를 해결하는 일" aria-describedby="work-text-hint work-text-privacy">${escape(conditions.workText)}</textarea><p class="hint" id="work-text-privacy">문장을 적고 후보 목록을 열면 AI 모델을 내려받습니다. 처음에는 인터넷 연결과 다운로드 시간이 필요해요. 문장은 브라우저 안에서만 처리하며 저장하거나 전송하지 않습니다. 개인정보는 입력하지 마세요.</p></section>
     </div>
     <div class="form-bottom"><p>조건을 선택하지 않으면 전체 후보를 보여드려요.<br><span class="small">입력 조건은 저장하지 않으며, 비교함의 보직만 이 브라우저에 저장합니다.</span></p><div class="actions"><button type="reset" class="button text-button">조건 초기화</button><button type="submit" class="button primary">후보 살펴보기</button></div></div>
   </form>`;
 }
 
 function renderCandidates() {
-  const results = matchPositions(positions, conditions);
+  const ruleResults = matchPositions(positions, conditions);
+  const results = ai?.status === 'ready' && ai.text === conditions.workText.trim()
+    ? blendSimilarity(ruleResults, ai.scores) : ruleResults;
   const chosen = [conditions.major, ...conditions.certificates, ...conditions.interests].filter(Boolean);
   return `<section class="page-heading"><span class="eyebrow">조건으로 좁혀 보는 선택지</span><h1>검토해 볼 만한 후보 <span class="heading-count">${results.length}</span></h1><p>선택한 조건 중 하나 이상이 일치하는 후보를 보여드려요.<br>일치 항목이 많은 순서이며, 지원 자격이나 합격 가능성 순위가 아닙니다.</p></section>
-    <div class="filter-summary"><div class="tags"><span class="tag">육군</span>${chosen.length ? chosen.map(value => `<span class="tag">${escape(value)}</span>`).join('') : '<span class="small">선택 조건 없음 · 전체 후보</span>'}</div><a class="button secondary" href="#/">조건 수정</a></div>
+    <div class="filter-summary"><div class="tags"><span class="tag">육군</span>${chosen.length ? chosen.map(value => `<span class="tag">${escape(value)}</span>`).join('') : '<span class="small">선택 조건 없음 · 전체 후보</span>'}${conditions.workText.trim() ? '<span class="tag">자유 입력 사용</span>' : ''}</div><a class="button secondary" href="#/">조건 수정</a></div>
     ${caution()}
+    ${renderAIStatus(results.length > 0)}
     ${results.length ? `<div class="candidate-grid">${results.map(({ position, reasons }) => `<article class="candidate panel"><div class="card-top"><span class="eyebrow">${escape(position.분야)}</span>${badge(position)}</div><h2>${escape(position.특기명)}</h2><p class="meta">${escape(position.군종)} · ${escape(position.모집구분)} · 예시</p><p class="description">${escape(position.업무설명)}</p><div class="match-reasons"><h3>이 후보가 보이는 이유</h3>${reasons.length ? `<ul>${reasons.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul>` : '<p>조건을 선택하지 않아 전체 후보를 보고 있어요.</p>'}</div><p class="small">정보 확인일: ${escape(position.확인일 || '확인 필요')}</p><div class="card-actions"><a class="button primary" href="#/position/${encodeURIComponent(position.id)}" aria-label="${escape(position.특기명)} 상세 보기">상세 보기</a>${compareButton(position)}</div></article>`).join('')}</div><div class="bottom-link"><a class="button primary" href="#/compare">비교함 열기</a></div>` : `<section class="empty panel"><span class="empty-symbol" aria-hidden="true">?</span><h2>일치하는 후보가 아직 없어요</h2><p>현재 등록된 예시 데이터에서는 일치 항목을 찾지 못했어요.<br>지원할 수 있는 보직이 없다는 뜻은 아닙니다. 관심 업무를 더 선택하거나 전체 후보를 살펴보세요.</p><div class="actions"><a class="button primary" href="#/">조건 수정하기</a><button class="button secondary" type="button" data-show-all>전체 후보 보기</button></div></section>`}`;
 }
 
@@ -130,7 +194,7 @@ function render(focus = true) {
   const hash = location.hash || '#/';
   let active = '';
   if (hash === '#/' || hash === '#main') { main.innerHTML = renderHome(); active = 'home'; }
-  else if (hash === '#/candidates') { main.innerHTML = renderCandidates(); active = 'candidates'; }
+  else if (hash === '#/candidates') { ensureAI(); main.innerHTML = renderCandidates(); active = 'candidates'; }
   else if (hash === '#/compare') { main.innerHTML = renderCompare(); active = 'compare'; }
   else if (hash.startsWith('#/position/')) {
     let id = ''; try { id = decodeURIComponent(hash.slice('#/position/'.length)); } catch { /* 없는 페이지 */ }
@@ -147,9 +211,14 @@ function render(focus = true) {
 
 function readForm(form) {
   const values = new FormData(form);
-  conditions = { major: values.get('major') || '', certificates: values.getAll('certificates'), interests: values.getAll('interests'), branch: values.get('branch') || '육군' };
+  const workText = String(values.get('workText') || '').slice(0, 500);
+  if (workText.trim() !== conditions.workText.trim()) clearAI();
+  conditions = { major: values.get('major') || '', certificates: values.getAll('certificates'), interests: values.getAll('interests'), branch: values.get('branch') || '육군', workText };
 }
 
+main.addEventListener('input', event => {
+  if (event.target.name === 'workText') readForm(event.target.form);
+});
 main.addEventListener('change', event => {
   if (event.target.form?.id === 'conditions-form') readForm(event.target.form);
 });
@@ -159,10 +228,15 @@ main.addEventListener('submit', event => {
 });
 main.addEventListener('reset', event => {
   event.preventDefault();
-  conditions = { major: '', certificates: [], interests: [], branch: '육군' };
+  clearAI(); conditions = emptyConditions();
   render(false); document.querySelector('#major').focus(); announce('선택한 조건을 초기화했습니다.');
 });
 main.addEventListener('click', event => {
+  if (event.target.closest('[data-ai-skip]')) {
+    ai.status = 'skipped'; aiClient.cancel(); render(false);
+    announce('AI 비교를 중단하고 기본 조건 결과를 보여드려요.');
+  }
+  if (event.target.closest('[data-ai-retry]')) { clearAI(); render(false); }
   const button = event.target.closest('[data-compare]');
   if (button) {
     const result = toggleCompare(compared, button.dataset.compare, validIds());
@@ -174,7 +248,11 @@ main.addEventListener('click', event => {
     else updateCompareControls();
     announce(`${position.특기명}${result.status === 'added' ? ' 후보를 비교함에 담았습니다.' : ' 후보를 비교함에서 뺐습니다.'} 현재 ${compared.length}개입니다.`);
   }
-  if (event.target.closest('[data-show-all]')) { conditions = { major: '', certificates: [], interests: [], branch: '육군' }; render(); }
+  if (event.target.closest('[data-show-all]')) { clearAI(); conditions = emptyConditions(); render(); }
+});
+
+window.addEventListener('offline', () => {
+  if (ai?.status === 'loading') aiClient.cancel();
 });
 
 document.querySelector('.skip-link').addEventListener('click', event => { event.preventDefault(); main.focus(); main.scrollIntoView(); });
