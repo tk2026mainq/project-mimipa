@@ -1,7 +1,9 @@
 import { BRANCHES, FALLBACK, createCatalog, matchPositions, filterCandidates, recruitmentGroups, searchNames, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
 import { createSimilarityClient } from './ai.js';
-import { escape, URLS, official, source, sourcesBox, sourceFootnote, raw, identity, recruitment, schedule, condition, conditionBadges, evidenceSummary, evidence, rawConditions } from './view.js';
+import { adviceCatalog } from './advice.js';
+import { createAdviceScreen } from './advice-screen.js';
+import { escape, URLS, official, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
 
 const main = document.querySelector('#main');
 const store = createDataStore();
@@ -9,7 +11,7 @@ const aiClient = createSimilarityClient();
 const storageKey = 'mimipa.compare.v2';
 const emptyConditions = () => ({ branch: '육군', selected: [], recruitment: '', joinedOnly: false, type: '전공', workText: '', aiEnabled: false });
 let conditions = emptyConditions();
-let d1, manifest, report, positions = [], compared = [], namesState, queryState, ai;
+let d1, manifest, report, positions = [], compared = [], namesState, queryState, ai, advice;
 let suggestions = [], activeSuggestion = -1, unjoinedOpen = false;
 const evidenceById = new Map();
 const validIds = () => positions.map(p => p.id);
@@ -155,15 +157,14 @@ function renderDetail(id) {
 }
 function renderCompare() {
   const selected = compared.map(id => positions.find(p => p.id === id));
-  const fields = [
-    ['모집구분', p => p.specialty ? raw(p.모집구분) : `${FALLBACK.unjoined}${official(URLS.requirements, '병무청 지원요건 검색')}`],
-    ['접수기간 · 자료 내 최신', p => schedule(p, d1.meta, '접수', true, false)],
-    ['입영시기 · 원문 월', p => schedule(p, d1.meta, '입영', true, false)],
-    ...[['면접실시여부', '면접'], ['연간모집여부', '연간모집'], ['신체등급코드', '신체등급'], ['신장', '신장'], ['체중', '체중']].map(([name, label]) => [label + ' (원문)', p => condition(p, name, d1.meta, false)]),
-    ['선택한 전공·자격과의 관계', p => evidenceSummary(evidenceById.get(p.id))],
-  ];
-  return `<section class="page-heading"><h1>내 비교함 <span class="heading-count">${selected.length} / ${COMPARE_LIMIT}</span></h1><p>모집 조건과 일정을 나란히 비교해 보세요. 항목별 출처와 전체 원문은 상세 보기에서 확인할 수 있습니다.</p></section>${caution()}${selected.length ? `<p class="hint">${FALLBACK.compare} 코드와 단위는 해석하지 않습니다. 새로고침 후에는 전공·자격을 다시 선택해 연결 근거를 확인해 주세요.</p><p class="scroll-hint" id="compare-scroll-help">← 표를 좌우로 넘겨 비교하세요. 키보드에서는 표에 초점을 맞추고 방향키를 사용하세요.</p>
-    <div class="table-scroll compare-table" role="region" aria-label="특기 비교표" aria-describedby="compare-scroll-help" tabindex="0"><table><caption class="sr-only">공식 자료의 항목별 비교</caption><thead><tr><th scope="col">항목</th>${selected.map(p => `<th scope="col"><span class="meta">${escape(p.군)}</span><a class="table-title" href="#/position/${encodeURIComponent(p.id)}">${escape(p.특기명)}</a><p class="meta">특기코드 ${escape(p.특기코드)}</p><div class="compare-actions">${compareButton(p)}<a href="#/position/${encodeURIComponent(p.id)}">상세 보기</a>${sourceFootnote()}</div></th>`).join('')}</tr></thead><tbody>${fields.map(([label, value]) => `<tr><th scope="row">${label}</th>${selected.map(p => `<td>${value(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<section class="empty panel"><h2>아직 담은 후보가 없습니다</h2><a class="button primary" href="#/candidates">후보 살펴보기</a></section>'}`;
+  const detailHref = p => `#/position/${encodeURIComponent(p.id)}`;
+  return `<section class="page-heading"><h1>내 비교함 <span class="heading-count">${selected.length} / ${COMPARE_LIMIT}</span></h1><p>모집 조건과 일정을 나란히 비교해 보세요. 항목별 출처와 전체 원문은 상세 보기에서 확인할 수 있습니다.</p></section>${caution()}${selected.length
+    ? `<p class="hint">${FALLBACK.compare} 코드와 단위는 확인이 필요합니다. 새로고침 후에는 전공·자격을 다시 선택해 연결 근거를 확인해 주세요.</p>${compareTable(selected, {
+      meta: d1.meta,
+      links: p => evidenceSummary(evidenceById.get(p.id)),
+      title: p => `<a class="table-title" href="${detailHref(p)}">${escape(p.특기명)}</a>`,
+      actions: p => `<div class="compare-actions">${compareButton(p)}<a href="${detailHref(p)}">상세 보기</a>${sourceFootnote()}</div>`,
+    })}` : '<section class="empty panel"><h2>아직 담은 후보가 없습니다</h2><a class="button primary" href="#/candidates">후보 살펴보기</a></section>'}`;
 }
 function notFound() { return '<section class="empty panel"><h1>페이지를 찾을 수 없습니다</h1><a href="#/">조건 입력으로 돌아가기</a></section>'; }
 function isHome() { return !location.hash || location.hash === '#/' || location.hash === '#main'; }
@@ -174,9 +175,16 @@ function render(focus = true) {
     previous?.matches('.unjoined-group > summary') ? '.unjoined-group > summary' :
     ['data-recruitment', 'data-compare', 'data-ai-stop', 'data-ai-retry'].filter(attr => previous?.hasAttribute(attr))
       .map(attr => `[${attr}="${CSS.escape(previous.getAttribute(attr))}"]`).join('');
+  if (location.hash !== '#/advice' && main.querySelector('.advice')) advice.leave();
   let active = 'candidates';
   if (isHome()) { main.innerHTML = renderHome(); active = 'home'; }
   else if (location.hash === '#/candidates') main.innerHTML = renderCandidates();
+  else if (location.hash === '#/advice') {
+    if (ai?.status === 'loading') clearAI();
+    main.innerHTML = advice.html();
+    advice.mount(main);
+    active = 'advice';
+  }
   else if (location.hash === '#/compare') { main.innerHTML = renderCompare(); active = 'compare'; }
   else if (location.hash.startsWith('#/position/')) {
     let id; try { id = decodeURIComponent(location.hash.slice('#/position/'.length)); } catch { /* invalid URL */ }
@@ -284,7 +292,10 @@ async function start() {
   try {
     [d1, manifest, report] = await Promise.all(['specialties.json', 'eligibility/index.json', 'join-report.json'].map(store.get));
     if (d1.meta.complete !== true || manifest.meta.complete !== true || manifest.version !== 2) throw new Error('완성 사본 필요');
-    positions = createCatalog(d1, manifest, report); compared = readCompare(); render(false);
+    positions = createCatalog(d1, manifest, report);
+    advice = createAdviceScreen({ d1, manifest, store, positions }, adviceCatalog(d1, positions), aiClient);
+    compared = readCompare();
+    render(false);
     window.addEventListener('hashchange', () => render());
     window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) { compared = readCompare(); if (location.hash === '#/compare') render(false); else updateCompare(); } });
   } catch {

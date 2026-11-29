@@ -17,8 +17,8 @@ export function createSimilarityClient({
     }
   }
 
-  function score(text, positions, onProgress = () => {}) {
-    if (!text.trim() || !positions.length) return Promise.resolve({});
+  function request(text, inputs, onProgress = () => {}) {
+    if (!text.trim() || !(inputs.positions ?? inputs.examples).length) return Promise.resolve({});
     if (pending) cancel();
     return new Promise((resolve, reject) => {
       const id = ++requestId;
@@ -39,10 +39,14 @@ export function createSimilarityClient({
           if (pending?.id === id) cancel();
         };
         worker.onmessageerror = () => { if (pending?.id === id) cancel(); };
-        worker.postMessage({ id, text, positions });
+        worker.postMessage({ id, text, ...inputs });
       } catch { cancel(); }
     });
   }
 
-  return { score, cancel };
+  return {
+    score: (text, positions, onProgress) => request(text, { positions }, onProgress),
+    scoreExamples: (text, examples, onProgress) => request(text, { examples }, onProgress),
+    cancel,
+  };
 }

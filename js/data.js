@@ -53,6 +53,26 @@ export function createDataStore(fetchJSON = async path => {
         return [{ branch, code, specialty, name: selection.name, type, relation, grade, guidelineId,
           guidelines: chunk.guidelines[guidelineId] ?? [] }];
       });
+    },
+    async specialtyNames(manifest, position) {
+      const branch = position.군;
+      const config = manifest.branches[branch];
+      const pair = config?.specialties.findIndex(([code, name]) => code === position.특기코드 && name === position.특기명);
+      if (pair === undefined || pair < 0) return [];
+      const names = [];
+      // Visit cached/public chunks in small batches, and scan each shared detail set only once.
+      for (let first = 0; first < config.bucketCount; first += 4) {
+        const size = Math.min(4, config.bucketCount - first);
+        const chunks = await Promise.all(Array.from({ length: size }, (_, offset) => get(`eligibility/${branch}/${first + offset}.json`)));
+        for (const chunk of chunks) {
+          const typesBySet = chunk.detailSets.map(set => new Set(set.filter(([id]) => id === pair)
+            .map(([, typeId]) => chunk.detailTypes[typeId][0])));
+          for (const [name, setId] of Object.entries(chunk.details)) {
+            for (const type of typesBySet[setId]) names.push({ type, name });
+          }
+        }
+      }
+      return names;
     }
   };
 }

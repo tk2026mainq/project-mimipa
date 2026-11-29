@@ -1,0 +1,275 @@
+import { BRANCHES } from './logic.js';
+import {
+  PATTERNS, PATTERN_EXAMPLES, choosePattern, findBranches, findNamedSlots, findSpecialties, specialtyLabel,
+} from './advice.js';
+import { adviceFallback, buildAdviceAnswer, isLinkAnswer } from './advice-answers.js';
+import { escape } from './view.js';
+
+const QUESTION_LIMIT = 500;
+const OPTION_LIMIT = 30;
+const patternsById = new Map(PATTERNS.map(pattern => [pattern.id, pattern]));
+const examples = ['P01', 'P04', 'P05', 'P07'].map(id => patternsById.get(id).examples[0]);
+
+function patternMenu() {
+  return `<div class="advice-chips" aria-label="질문 유형">${PATTERNS.map(({ id, label }) =>
+    `<button type="button" class="chip filter-chip" data-pattern="${id}">${escape(label)}</button>`).join('')}</div>`;
+}
+
+function renderPicker(picker) {
+  const { label, searchable } = picker;
+  return `<div class="advice-picker">${searchable
+    ? `<label>${escape(label)}<input class="advice-search" type="search" autocomplete="off" data-picker-search placeholder="공식 이름 일부 입력"></label>`
+    : `<p>${escape(label)}</p>`}
+    <p class="hint" role="status" data-picker-count></p><div class="advice-chips advice-options" data-picker-options aria-label="선택지"></div>
+    ${picker.options !== picker.all ? '<button type="button" class="button text-button" data-all-options>전체 목록에서 찾기</button>' : ''}
+    </div>`;
+}
+
+function showOptions(node, picker, query = '') {
+  const term = query.trim().normalize('NFC').toLocaleLowerCase('ko');
+  const count = node.querySelector('[data-picker-count]');
+  count.textContent = '';
+  const matches = [];
+  for (const [index, option] of picker.options.entries()) {
+    const label = picker.describe(option);
+    if (!label.normalize('NFC').toLocaleLowerCase('ko').includes(term)) continue;
+    if (matches.length === OPTION_LIMIT) {
+      count.textContent = `처음 ${OPTION_LIMIT}개 표시 · 이름으로 범위를 좁혀 주세요.`;
+      break;
+    }
+    matches.push(`<button type="button" class="chip filter-chip" data-option="${index}">${escape(label)}</button>`);
+  }
+  if (!matches.length) count.textContent = '일치하는 공식 이름이 없습니다.';
+  node.querySelector('[data-picker-options]').innerHTML = matches.join('');
+}
+
+export function createAdviceScreen(context, catalog, client) {
+  const turns = [];
+  let root, thread, classification;
+
+  function update(turn, focus = false) {
+    const item = thread?.children[turn.index];
+    if (!item || !root.isConnected) return;
+    const moveFocus = focus || (turn.status !== 'classifying' && item.contains(document.activeElement));
+    const label = turn.pattern ? patternsById.get(turn.pattern).label : '';
+    const menu = ['classifying', 'menu'].includes(turn.status);
+    const content = turn.status === 'classifying'
+      ? `<p role="status">${turn.message}</p><details><summary>질문 유형 직접 선택</summary>${patternMenu()}</details>`
+      : turn.status === 'menu' ? `<p role="status">${turn.message}</p>${patternMenu()}`
+      : turn.status === 'pick' ? renderPicker(turn.picker)
+      : turn.status === 'lookup' ? `<p role="status">${turn.message}</p>`
+      : `${turn.retry ? '<p role="status">공식 자료를 불러오지 못했습니다.</p><button type="button" class="button secondary" data-retry-advice>다시 불러오기</button>' : ''}${turn.answer}`;
+    item.innerHTML = `<p class="advice-question"><span class="sr-only">질문: </span>${escape(turn.question)}</p>
+      <section class="advice-answer panel" tabindex="-1" aria-label="답변${label ? ' · ' + escape(label) : ''}">
+        ${!menu && label ? `<div class="advice-answer-top"><h2>질문 유형: ${escape(label)}</h2><button type="button" class="button text-button" data-change-pattern>유형 바꾸기</button></div>` : ''}
+        ${content}
+      </section>`;
+    if (turn.status === 'pick') showOptions(item, turn.picker);
+    if (moveFocus) {
+      const target = item.querySelector('[data-picker-search], [data-option], [data-pattern]') || item.querySelector('.advice-answer');
+      target.focus();
+    }
+  }
+
+  function transition(turn, status, message, focus = false) {
+    if (status !== 'pick') turn.picker = undefined;
+    turn.status = status;
+    turn.message = message;
+    update(turn, focus);
+  }
+
+  function chooseSlot(turn, { label, all, preferred = [], describe, accept, searchable = true }) {
+    turn.picker = { label, all, options: preferred.length ? preferred : all, describe, accept, searchable };
+    transition(turn, 'pick');
+  }
+
+  async function answer(turn, slots = {}) {
+    const revision = turn.revision;
+    transition(turn, 'lookup', '공식 자료에서 답을 찾고 있습니다.');
+    try {
+      const result = await buildAdviceAnswer(turn.pattern, slots, context);
+      if (turn.revision !== revision) return;
+      turn.answer = result;
+    } catch {
+      if (turn.revision !== revision) return;
+      turn.answer = adviceFallback(turn.pattern, slots, context);
+      turn.retry = () => answer(turn, slots);
+    }
+    transition(turn, 'answer');
+  }
+
+  async function findEligibility(turn, branch) {
+    const revision = turn.revision;
+    const { store, manifest } = context;
+    transition(turn, 'lookup', '공식 전공·자격·면허 이름을 불러오고 있습니다.');
+    try {
+      const types = Object.keys(manifest.branches[branch]?.nameFiles ?? {});
+      const names = (await Promise.all(types.map(async type => (await store.names(manifest, branch, type))
+        .map(name => ({ type, name }))))).flat();
+      if (turn.revision !== revision) return;
+      const matches = findNamedSlots(turn.question, names);
+      if (matches.length === 1) return answer(turn, { branch, selection: matches[0] });
+      if (!names.length) return answer(turn, { branch });
+      chooseSlot(turn, {
+        label: '전공·자격·면허 이름을 선택해 주세요.',
+        all: names, preferred: matches, describe: option => `${option.name} (${option.type})`,
+        accept: selection => answer(turn, { branch, selection }),
+      });
+    } catch {
+      if (turn.revision !== revision) return;
+      turn.answer = adviceFallback('P01', { branch }, context);
+      turn.retry = () => findEligibility(turn, branch);
+      transition(turn, 'answer');
+    }
+  }
+
+  function selectPattern(turn, id) {
+    turn.pattern = id;
+    turn.revision++;
+    turn.retry = undefined;
+    if (classification === turn) {
+      classification = undefined;
+      client.cancel();
+    }
+    if (id === 'P01') {
+      const branches = findBranches(turn.question);
+      if (branches.length === 1) return findEligibility(turn, branches[0]);
+      return chooseSlot(turn, {
+        label: '어느 군의 특기를 찾으시나요?', all: BRANCHES, preferred: branches, describe: branch => branch,
+        accept: branch => findEligibility(turn, branch), searchable: false,
+      });
+    }
+    if (isLinkAnswer(id)) return answer(turn);
+    const { options, matches, selected } = findSpecialties(turn.question, catalog, id);
+    const count = id === 'P04' ? 2 : 1;
+    function pickTargets(targets) {
+      if (targets.length === count) return answer(turn, { targets });
+      const all = options.filter(option => !targets.includes(option));
+      const preferred = matches.filter(option => all.includes(option));
+      if (!all.length) return answer(turn, { targets });
+      chooseSlot(turn, {
+        label: count === 1 ? '특기를 선택해 주세요.'
+          : targets.length ? `비교할 다른 특기를 선택해 주세요. 선택됨: ${specialtyLabel(targets[0])}` : '비교할 첫 번째 특기를 선택해 주세요.',
+        all, preferred, describe: option => specialtyLabel(option, id !== 'P02'),
+        accept: target => pickTargets([...targets, target]),
+      });
+    }
+    return pickTargets(selected);
+  }
+
+  function addTurn(question) {
+    const turn = { index: turns.length, question, status: 'menu', revision: 0 };
+    turns.push(turn);
+    thread.append(document.createElement('li'));
+    return turn;
+  }
+
+  async function ask(text) {
+    const question = text.trim().slice(0, QUESTION_LIMIT);
+    if (!question) return;
+    if (classification) {
+      transition(classification, 'menu', '질문 유형을 직접 선택해 주세요.');
+      classification = undefined;
+      client.cancel();
+    }
+    const turn = addTurn(question);
+    classification = turn;
+    transition(turn, 'classifying', '질문 유형을 분류할 모델을 불러오고 있습니다.');
+    thread.lastElementChild.scrollIntoView({ block: 'nearest' });
+    try {
+      if (navigator.onLine === false) throw new Error('offline');
+      const scores = await client.scoreExamples(question, PATTERN_EXAMPLES, stage => {
+        if (classification !== turn) return;
+        // Update only the status so opening the manual menu survives worker progress messages.
+        const status = thread?.children[turn.index]?.querySelector('[role="status"]');
+        turn.message = stage === 'computing' ? '질문 유형을 찾고 있습니다.' : '질문 유형을 분류할 모델을 불러오고 있습니다.';
+        if (status) status.textContent = turn.message;
+      });
+      if (classification !== turn) return;
+      classification = undefined;
+      const id = choosePattern(scores);
+      if (id) selectPattern(turn, id);
+      else transition(turn, 'menu', '질문 유형이 분명하지 않습니다. 가까운 유형을 선택해 주세요.');
+    } catch {
+      if (classification !== turn) return;
+      classification = undefined;
+      transition(turn, 'menu', 'AI 분류를 사용할 수 없습니다. 질문 유형을 직접 선택해 주세요.');
+    }
+  }
+
+  function mount(container) {
+    root = container.querySelector('.advice');
+    thread = root.querySelector('.advice-thread');
+    for (const turn of turns) {
+      thread.append(document.createElement('li'));
+      update(turn);
+    }
+    const question = root.querySelector('#advice-question');
+    root.querySelector('#advice-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const value = question.value;
+      question.value = '';
+      ask(value);
+    });
+    root.addEventListener('input', event => {
+      if (!event.target.matches('[data-picker-search]')) return;
+      const item = event.target.closest('.advice-thread > li');
+      const turn = turns[[...thread.children].indexOf(item)];
+      showOptions(item, turn.picker, event.target.value);
+    });
+    root.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.hasAttribute('data-example')) return ask(examples[Number(button.dataset.example)]);
+      const item = button.closest('.advice-thread > li');
+      const turn = item ? turns[[...thread.children].indexOf(item)] : null;
+      if (button.hasAttribute('data-pattern')) {
+        if (turn) return selectPattern(turn, button.dataset.pattern);
+        const direct = addTurn(patternsById.get(button.dataset.pattern).label);
+        selectPattern(direct, button.dataset.pattern);
+        const last = thread.lastElementChild;
+        (last.querySelector('[data-picker-search], [data-option]') || last.querySelector('.advice-answer')).focus();
+      } else if (button.hasAttribute('data-change-pattern')) {
+        turn.revision++;
+        transition(turn, 'menu', '다른 질문 유형을 선택해 주세요.', true);
+      } else if (button.hasAttribute('data-option')) {
+        turn.picker.accept(turn.picker.options[Number(button.dataset.option)]);
+      } else if (button.hasAttribute('data-all-options')) {
+        turn.picker.options = turn.picker.all;
+        update(turn, true);
+      } else if (button.hasAttribute('data-retry-advice')) {
+        const retry = turn.retry;
+        turn.retry = undefined;
+        retry();
+      }
+    });
+  }
+
+  return {
+    mount,
+    leave() {
+      // Conversation and any in-flight reply live only while this screen is open.
+      if (classification) {
+        classification = undefined;
+        client.cancel();
+      }
+      for (const turn of turns) turn.revision++;
+      turns.length = 0;
+      root = thread = undefined;
+    },
+    html: () => `<section class="advice">
+      <header class="page-heading"><h1>AI 조언</h1><p>AI는 질문 유형만 분류하고, 답의 내용은 병무청 공식 자료에서 그대로 가져옵니다. 지원 자격이나 합격 여부는 판정하지 않습니다.</p></header>
+      <div class="advice-starter panel">
+        <h2>예시 질문</h2>
+        <div class="advice-chips">${examples.map((example, index) => `<button type="button" class="chip filter-chip" data-example="${index}">${escape(example)}</button>`).join('')}</div>
+        <details><summary>질문 유형 직접 선택</summary>${patternMenu()}</details>
+      </div>
+      <ol class="advice-thread" aria-label="질문과 답변" aria-live="polite"></ol>
+      <form class="panel advice-form" id="advice-form" autocomplete="off">
+        <label class="field-title" for="advice-question">질문 입력</label>
+        <textarea id="advice-question" maxlength="${QUESTION_LIMIT}" required autocomplete="off" placeholder="전공·자격, 특기명 또는 모집 일정에 대해 물어보세요."></textarea>
+        <button class="button primary" type="submit">질문하기</button>
+      </form>
+    </section>`,
+  };
+}

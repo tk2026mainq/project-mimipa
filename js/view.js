@@ -57,7 +57,10 @@ export function scope(position) {
 }
 export function raw(value, field = '') {
   if (typeof value !== 'string' || !value.trim()) return FALLBACK.unknown;
-  return `<span class="raw">${escape(value)}</span>${/코드|여부/.test(field) ? ' <small>코드 의미 확인 필요</small>' : ''}`;
+  if (field.endsWith('여부') && ['Y', 'N'].includes(value)) {
+    return `${value === 'Y' ? '예' : '아니요'} <small class="meta">원문 ${escape(value)}</small>`;
+  }
+  return `<span class="raw">${escape(value)}</span>${field.includes('코드') ? ' <small>코드 의미 확인 필요</small>' : ''}`;
 }
 export const fact = (html, meta, context) => `${html}${source(meta, context)}`;
 export function identity(position, meta) {
@@ -80,22 +83,41 @@ export function schedule(position, meta, kind = '접수', latest = true, withSou
   if (!values.length) return withSource ? fact(`<p class="hint">${FALLBACK.schedule}</p>`, meta, scope(position)) : `<p class="hint">${FALLBACK.schedule}</p>`;
   return values.join('');
 }
+export const CONDITION_BOUNDS = ['최저', '최고'];
+export const hasConditionValue = values => CONDITION_BOUNDS.some(key => values?.[key]?.trim());
+export const conditionFallback = name => name === '면접실시여부' ? FALLBACK.interview
+  : name === '연간모집여부' ? FALLBACK.annual : FALLBACK.condition;
+
+function flagMarkup(values, field) {
+  const codes = [...new Set(CONDITION_BOUNDS.map(key => values?.[key]).filter(value => value?.trim()))];
+  if (!codes.length) return FALLBACK.unknown;
+  if (codes.length === 1 && ['Y', 'N'].includes(codes[0])) return raw(codes[0], field);
+  const label = codes.length > 1 ? '자료 값 불일치' : FALLBACK.unknown;
+  return `${label} <small class="meta">원문 ${codes.map(escape).join(' / ')}</small>`;
+}
+
 export function condition(position, name, meta, withSource = true) {
   const values = position.specialty?.조건?.[name];
-  const fallback = name === '면접실시여부' ? FALLBACK.interview : name === '연간모집여부' ? FALLBACK.annual : FALLBACK.condition;
-  const body = values ? `최저: ${raw(values.최저, name)}<br>최고: ${raw(values.최고, name)}` : fallback;
-  const html = body + (values && !values.최저?.trim() && !values.최고?.trim() ? `<p>${fallback}</p>` : '');
+  const isFlag = name.endsWith('여부');
+  let html = conditionFallback(name);
+  if (hasConditionValue(values)) {
+    if (isFlag) {
+      html = flagMarkup(values, name);
+      if (html.startsWith('자료 값 불일치')) html += `<p class="hint">${FALLBACK.conflict}</p>`;
+      else if (html.startsWith(FALLBACK.unknown)) html += `<p class="hint">${conditionFallback(name)}</p>`;
+    } else {
+      html = CONDITION_BOUNDS.map(key => `${key}: ${raw(values[key], name)}`).join('<br>');
+    }
+  }
   return withSource ? fact(html, meta, scope(position)) : html;
 }
 export function conditionBadges(position) {
   if (!position.specialty) return '';
   const badges = [['면접실시여부', '면접'], ['연간모집여부', '연간모집']].map(([name, label]) => {
     const values = position.specialty.조건?.[name];
-    // Show the exact original code and its field, never turn Y/N into a yes/no claim.
-    const available = ['최저', '최고'].filter(key => values?.[key]?.trim());
-    return `<span class="badge neutral">${label} 원문 · ${available.length ? available.map(key => `${key} ${escape(values[key])}`).join(' / ') : FALLBACK.unknown}</span>`;
+    return `<span class="badge neutral">${label} · ${flagMarkup(values, name)}</span>`;
   });
-  return `<div class="condition-badges">${badges.join('')}</div><p class="code-note">코드 의미 확인 필요</p>`;
+  return `<div class="condition-badges">${badges.join('')}</div>`;
 }
 export function evidenceSummary(rows, noSelection = false) {
   if (!rows?.length) return `<p class="hint">${noSelection ? '전공·자격을 선택하지 않아 해당 군의 특기 목록을 표시합니다.' : FALLBACK.links}</p>`;
@@ -120,9 +142,24 @@ export function evidence(rows, meta, branch) {
       ${source(meta, `${branch} · 지원가능 분야 연결, 적용 회차 미제공`)}</li>`;
   }).join('')}</ul>`;
 }
-export function rawConditions(position, meta) {
-  const entries = Object.entries(position.specialty?.조건 ?? {});
-  if (!entries.length) return fact(FALLBACK.condition, meta, scope(position)) + official();
-  return `<p class="hint">자료의 항목명·최저·최고를 그대로 표시합니다. 코드, Y/N, 단위, 빈 값의 의미는 확인 필요이며 지원 자격을 판정하지 않습니다.</p>
-    <dl class="raw-conditions">${entries.map(([name, values]) => `<div class="raw-condition"><dt>${escape(name)}</dt><dd>${['최저', '최고'].map(key => `<div><span class="meta">${key}</span> ${raw(values[key], name)}<details class="field-source"><summary>출처·확인일</summary>${source(meta, scope(position))}</details></div>`).join('')}</dd></div>`).join('')}</dl>`;
+export function rawConditions(position, meta, entries = Object.entries(position.specialty?.조건 ?? {}), withSource = true) {
+  if (!entries.length) return withSource ? fact(FALLBACK.condition, meta, scope(position)) + official() : FALLBACK.condition;
+  const fieldSource = withSource
+    ? `<details class="field-source"><summary>출처·확인일</summary>${source(meta, scope(position))}</details>` : '';
+  return `<p class="hint">항목명과 기준값은 자료 원문입니다. 여부 항목은 예·아니요와 원문을 함께 표시합니다. 코드 의미와 단위는 확인이 필요합니다.</p>
+    <dl class="raw-conditions">${entries.map(([name, values]) => `<div class="raw-condition"><dt>${escape(name)}</dt><dd>${name.endsWith('여부')
+      ? `<div>${flagMarkup(values, name)}${fieldSource}</div>`
+      : CONDITION_BOUNDS.map(key => `<div><span class="meta">${key}</span> ${raw(values?.[key], name)}${fieldSource}</div>`).join('')}</dd></div>`).join('')}</dl>`;
+}
+
+export function compareTable(selected, { meta, links, actions = () => '', title, cell = (position, label, html) => html }) {
+  const fields = [
+    ['모집구분', p => p.specialty ? raw(p.모집구분) : `${FALLBACK.unjoined}${official(URLS.requirements, '병무청 지원요건 검색')}`],
+    ['접수기간 · 자료 내 최신', p => schedule(p, meta, '접수', true, false)],
+    ['입영시기 · 원문 월', p => schedule(p, meta, '입영', true, false)],
+    ...['면접실시여부', '연간모집여부', '신체등급코드', '신장', '체중'].map(name => [name, p => condition(p, name, meta, false)]),
+    ['전공·자격 연결', links],
+  ];
+  return `<p class="scroll-hint">← 표를 좌우로 넘겨 비교하세요. 키보드에서는 표에 초점을 맞추고 방향키를 사용하세요.</p>
+    <div class="table-scroll compare-table" role="region" aria-label="특기 비교표 · 방향키로 좌우 스크롤" tabindex="0"><table><caption class="sr-only">공식 자료의 항목별 비교</caption><thead><tr><th scope="col">항목</th>${selected.map(p => `<th scope="col"><span class="meta">${escape(p.군)}</span>${title(p)}<p class="meta">특기코드 ${escape(p.특기코드)}</p>${actions(p)}</th>`).join('')}</tr></thead><tbody>${fields.map(([label, value]) => `<tr><th scope="row">${label}</th>${selected.map(p => `<td>${cell(p, label, value(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }

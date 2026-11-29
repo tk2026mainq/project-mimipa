@@ -10,6 +10,7 @@ export const FALLBACK = {
   schedule: '최신 모집 일정을 확인하지 못했습니다. 날짜를 추정하지 않으며, 병무청 모집계획으로 안내합니다.',
   work: '확인된 업무 설명 데이터가 없어 업무 내용을 작성할 수 없습니다. 병무청 공식 설명으로 안내합니다.',
   compare: '두 특기를 같은 기준으로 비교할 자료가 부족합니다. 확인된 항목만 표시하며, 나머지는 공식 안내에서 확인해 주세요.',
+  conflict: '공식 자료 사이에 차이가 있어 이 항목을 확정해 안내할 수 없습니다. 해당 회차 모집공고를 확인해 주세요.',
 };
 
 export const selectionKey = selection => JSON.stringify([selection.type, selection.name]);

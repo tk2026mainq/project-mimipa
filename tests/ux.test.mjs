@@ -98,9 +98,10 @@ test('schedule summaries preserve latest rounds, label missing/invalid values an
   assert(schedule({ specialty: { 모집일정: [{ 접수시작: 'bad', 접수종료: 'bad' }] } }, meta).includes(FALLBACK.schedule));
 });
 
-test('badges and match summaries never infer Y/N, unknown relation codes, grades, or guidelines', () => {
+test('badges label Y/N with original codes and match summaries preserve unknown relation codes', () => {
   const html = conditionBadges({ specialty: { 조건: { 면접실시여부: { 최저: 'N', 최고: '' }, 연간모집여부: { 최저: 'Y', 최고: 'X' } } } });
-  for (const expected of ['면접 원문', '최저 N', '최저 Y', '최고 X', '코드 의미 확인 필요']) assert(html.includes(expected));
+  for (const expected of ['면접 · 아니요', '원문 N', '자료 값 불일치', '원문 Y / X']) assert(html.includes(expected));
+  assert(!html.includes('최저') && !html.includes('최고'));
   assert(!/면접 없음|면접 있음|상시 모집/.test(html));
   assert(conditionBadges({ specialty: {} }).includes(FALLBACK.unknown));
   const rows = [{ name: '컴퓨터공학', type: '전공', relation: '직접', grade: 'not-for-summary', guidelineId: 'secret-code' }];

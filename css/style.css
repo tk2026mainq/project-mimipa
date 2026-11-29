@@ -210,7 +210,6 @@ tr > th:first-child { min-width: 130px; width: 150px; max-width: 150px; position
 .schedule-date time { font-variant-numeric: tabular-nums; }
 .condition-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .9rem; }
 .badge.neutral { background: #f3f5f3; color: #46574b; border-color: var(--line); white-space: normal; overflow-wrap: anywhere; font-size: .75rem; font-weight: 500; }
-.code-note { font-size: .75rem; color: var(--muted); margin: .3rem 0 1rem; }
 .candidate .card-actions { margin-top: auto; padding-top: .5rem; }
 .unjoined-group { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
@@ -252,4 +251,35 @@ summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
   .compare-table tr > th:first-child { position: static; min-width: 100px; width: 100px; max-width: 100px; }
   .compare-table th, .compare-table td { min-width: 260px; }
   .raw-condition dd { gap: .65rem; }
+}
+
+/* AI 조언 */
+.advice { max-width: 960px; margin: 0 auto; }
+.advice-starter h2 { font-size: 1rem; margin-bottom: .75rem; }
+.advice-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.advice-chips button { max-width: 100%; overflow-wrap: anywhere; }
+.advice-starter details { margin-top: .7rem; border-top: 1px solid var(--line); }
+.advice-starter summary, .advice-answer summary { color: var(--green); font-size: .9rem; font-weight: 650; }
+.advice-thread { display: grid; gap: 1.3rem; margin: 1.4rem 0; padding: 0; list-style: none; }
+.advice-thread > li { min-width: 0; display: grid; gap: .65rem; }
+.advice-question { justify-self: end; max-width: 88%; padding: .65rem 1rem; border-radius: .9rem .9rem .25rem .9rem; background: var(--green); color: white; white-space: pre-wrap; }
+.advice-answer { min-width: 0; border-top-left-radius: .25rem; }
+.advice-answer > * + * { margin-top: .65rem; }
+.advice-answer-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .8rem; }
+.advice-answer-top h2 { font-size: 1.1rem; }
+.advice-answer-top .button { padding-inline: .65rem; }
+.advice-picker label { display: block; }
+.advice-search { display: block; width: 100%; min-height: 44px; padding: .55rem .75rem; margin-top: .45rem; border: 1px solid #9fac9f; border-radius: .55rem; }
+.advice-picker .hint:not(:empty) { margin: .45rem 0; }
+.advice-options { max-height: 16rem; overflow: auto; padding: .3rem; }
+.advice-facts { padding-inline-start: 1.25rem; }
+div.advice-facts { padding-inline-start: 0; }
+.advice-sources { border-top: 1px solid var(--line); padding-top: .55rem; }
+.advice-sources .provenance { margin-block: .2rem; }
+.advice-form { display: grid; gap: .65rem; }
+.advice-form textarea { min-height: 5rem; }
+.advice-form .button { justify-self: end; }
+@media (max-width: 420px) {
+  .site-header nav { flex-wrap: wrap; justify-content: flex-start; }
+  .site-header nav a { padding-inline: .5rem; }
 }

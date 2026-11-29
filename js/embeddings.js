@@ -1,24 +1,35 @@
 import { cosineSimilarity } from './logic.js';
 
-// 모델은 Worker가 주입합니다. 테스트에서는 가짜 extractor를 사용해 네트워크 없이 확인합니다.
-export function createNameScorer(extractor) {
-  // 명칭 조합이 바뀌면 다시 계산합니다. 사용자 입력 문장은 캐시하지 않습니다.
-  const positionEmbeddings = new Map();
+// 사용자 질의는 캐시하지 않고, 비교 대상의 임베딩만 재사용합니다.
+function createScorer(extractor) {
+  const embeddings = new Map();
   const embed = async text => {
     const output = await extractor(text, { pooling: 'mean', normalize: true });
     return output.data;
   };
 
-  return async (text, positions) => {
+  return async (text, examples) => {
     const queryEmbedding = await embed(`query: ${text.trim()}`);
     const scores = {};
-    for (const position of positions) {
-      const passage = `passage: ${position.특기명}. ${position.모집구분}. ${(position.linkedNames ?? []).join(', ')}`;
-      if (!positionEmbeddings.has(passage)) positionEmbeddings.set(passage, await embed(passage));
-      const similarity = cosineSimilarity(queryEmbedding, positionEmbeddings.get(passage));
+    for (const { id, input } of examples) {
+      if (!embeddings.has(input)) embeddings.set(input, await embed(input));
+      const similarity = cosineSimilarity(queryEmbedding, embeddings.get(input));
       if (similarity === null) throw new Error('유사도 계산 실패');
-      scores[position.id] = similarity;
+      scores[id] = similarity;
     }
     return scores;
   };
+}
+
+export function createNameScorer(extractor) {
+  const score = createScorer(extractor);
+  return (text, positions) => score(text, positions.map(position => ({
+    id: position.id,
+    input: `passage: ${position.특기명}. ${position.모집구분}. ${(position.linkedNames ?? []).join(', ')}`,
+  })));
+}
+
+export function createExampleScorer(extractor) {
+  const score = createScorer(extractor);
+  return (text, examples) => score(text, examples.map(({ id, text }) => ({ id, input: `query: ${text}` })));
 }

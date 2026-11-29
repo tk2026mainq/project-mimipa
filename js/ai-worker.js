@@ -1,8 +1,8 @@
-import { createNameScorer } from './embeddings.js';
+import { createExampleScorer, createNameScorer } from './embeddings.js';
 
-let scoreNames;
+let scoreNames, scoreExamples;
 
-self.onmessage = async ({ data: { id, text, positions } }) => {
+self.onmessage = async ({ data: { id, text, positions, examples } }) => {
   const progress = stage => self.postMessage({ id, type: 'progress', stage });
   try {
     if (!scoreNames) {
@@ -15,9 +15,10 @@ self.onmessage = async ({ data: { id, text, positions } }) => {
         device: 'wasm', dtype: 'q8'
       });
       scoreNames = createNameScorer(extractor);
+      scoreExamples = createExampleScorer(extractor);
     }
     progress('computing');
-    const scores = await scoreNames(text, positions);
+    const scores = examples ? await scoreExamples(text, examples) : await scoreNames(text, positions);
     self.postMessage({ id, type: 'result', scores });
   } catch {
     // 오류나 입력 원문을 콘솔·네트워크로 내보내지 않습니다.

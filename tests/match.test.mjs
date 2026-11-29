@@ -72,7 +72,7 @@ test('raw facts keep codes, source, fetchedAt, missing-value fallbacks, and safe
   assert(html.includes(d1.meta.source) && html.includes(d1.meta.fetchedAt) && html.includes('자료 확인일'));
   assert(!html.includes('급 이하'));
   assert.equal(raw(''), FALLBACK.unknown); assert.equal(raw(' '), FALLBACK.unknown);
-  assert(raw('03', '신체등급코드').includes('03')); assert(raw('Y', '면접실시여부').includes('코드 의미 확인 필요'));
+  assert(raw('03', '신체등급코드').includes('03')); assert.match(raw('Y', '면접실시여부'), /예 <small[^>]*>원문 Y<\/small>/);
   assert(!raw('<script>x</script>').includes('<script>'));
   assert(!link('javascript:alert(1)', 'bad').includes('javascript:'));
   assert(condition({ 군: '육군' }, '면접실시여부', d1.meta).includes(FALLBACK.interview));
