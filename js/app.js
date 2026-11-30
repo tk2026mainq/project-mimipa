@@ -230,7 +230,7 @@ function renderCandidates() {
   if (!visible.length) return header + filters + `<section class="empty panel"><h2>이 필터에 해당하는 후보가 없습니다</h2><p>선택한 모집구분이나 조건 정보 필터를 바꾸면 다른 후보를 볼 수 있습니다.</p><button class="button secondary" data-clear-filters>목록 필터 초기화</button></section>`;
   const joined = visible.filter(r => r.position.specialty), unjoined = visible.filter(r => !r.position.specialty);
   return header + `<div class="results-layout"><div class="results-main">` + filters + aiStatus() + `${joined.length ? `<div class="candidate-grid">${joined.map(candidateCard).join('')}</div>` : ''}
-    ${unjoined.length ? `<details class="unjoined-group" ${unjoinedOpen ? 'open' : ''}><summary>모집 조건 정보와 연결되지 않은 후보 ${unjoined.length}개 보기</summary><p class="hint">전공·자격 연결만 확인된 후보입니다. 지원 불가라는 뜻은 아닙니다.</p><div class="candidate-grid">${unjoined.map(candidateCard).join('')}</div></details>` : ''}</div><aside id="compare-aside" class="compare-aside" aria-label="비교함 미리보기">${compareAside()}</aside></div>${caution()}`;
+    ${unjoined.length ? `<details class="unjoined-group" ${unjoinedOpen ? 'open' : ''}><summary>모집 조건 정보와 연결되지 않은 후보 ${unjoined.length}개 보기</summary><p class="hint">전공·자격 연결만 확인된 후보입니다. 지원 불가라는 뜻은 아닙니다.</p><div class="candidate-grid">${unjoined.map(candidateCard).join('')}</div></details>` : ''}</div><aside id="compare-aside" class="compare-aside ${compared.length ? '' : 'is-empty'}" aria-label="비교함 미리보기">${compareAside()}</aside></div>${caution()}`;
 }
 function renderDetail(id) {
   const p = positions.find(p => p.id === id);
@@ -378,7 +378,7 @@ main.addEventListener('click', event => {
     if (result.status === 'full') { mascot?.react(document.querySelector('#compare-aside') || document.querySelector('[data-nav=compare]'), '비교함이 꽉 찼어요! 하나 빼고 다시 담아 주세요.'); return announce('비교함에는 최대 3개까지 담을 수 있습니다.'); }
     if (result.status === 'invalid') return;
     compared = result.ids; saveCompare();
-    if (location.hash === '#/compare') render(false); else { updateCompare(); const aside = document.querySelector('#compare-aside'); if (aside) aside.innerHTML = compareAside(); }
+    if (location.hash === '#/compare') render(false); else { updateCompare(); const aside = document.querySelector('#compare-aside'); if (aside) { aside.innerHTML = compareAside(); aside.classList.toggle('is-empty', !compared.length); } }
     announce(`비교함 ${compared.length}개 · ${result.status === 'added' ? '담았습니다.' : '뺐습니다.'}`);
     if (result.status === 'added' && location.hash !== '#/compare') mascot?.react(document.querySelector('#compare-aside') || document.querySelector('[data-nav=compare]'),
       compared.length >= 2 ? `비교함 ${compared.length}개! 이제 나란히 비교해 볼까요?` : '비교함에 담았어요. 하나 더 담으면 비교할 수 있어요.');

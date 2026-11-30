@@ -27,7 +27,7 @@ const SVG = `<svg viewBox="0 0 64 64" aria-hidden="true" class="mimi-svg">
   </g>
 </svg>`;
 
-const SIZE = innerWidth <= 600 ? 64 : 80;
+let SIZE = innerWidth <= 600 ? 64 : 80;
 const MARGIN = 18;
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -46,8 +46,8 @@ export function createMascot({ onOpen }) {
   ring.hidden = true;
   document.body.append(ring);
 
-  let typeTimer, bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
-  let homeSpot = null; // 사용자가 끌어다 놓은 자리
+  let reactSeq = 0, lastScrollAt = 0, typeTimer, bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
+  let homeSpot = null, moved = false; // 사용자가 끌어다 놓은 자리
   try { homeSpot = JSON.parse(sessionStorage.getItem('mimi.spot') || 'null'); } catch { /* ignore */ }
 
   function land() { root.classList.add('landing'); setTimeout(() => root.classList.remove('landing'), 380); }
@@ -55,7 +55,11 @@ export function createMascot({ onOpen }) {
     const prev = pos;
     const maxX = innerWidth - SIZE - MARGIN, maxY = innerHeight - SIZE - MARGIN;
     pos = { x: Math.max(MARGIN, Math.min(maxX, x)), y: Math.max(MARGIN + 64, Math.min(maxY, y)) };
-    root.classList.toggle('instant', instant || reduceMotion());
+    const wantInstant = instant || reduceMotion();
+    // 즉시 이동(instant) 뒤 첫 걸음이 순간이동하던 버그: 트랜지션을 다시 켜는 것과 위치 변경이
+    // 같은 스타일 계산에 묶이면 브라우저가 애니메이션을 건너뛴다. 클래스를 먼저 빼고 리플로를 강제한다.
+    if (!wantInstant && root.classList.contains('instant')) { root.classList.remove('instant'); void root.offsetWidth; }
+    else root.classList.toggle('instant', wantInstant);
     root.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
     root.classList.toggle('bubble-left', pos.x > innerWidth / 2);
     root.classList.toggle('bubble-below', pos.y < 220);
@@ -167,6 +171,7 @@ export function createMascot({ onOpen }) {
   // 스크롤하면 그 방향으로 몸을 기울이고, 멈추면 바로 선다.
   let scrollTimer, lastY = scrollY;
   addEventListener('scroll', () => {
+    lastScrollAt = performance.now();
     if (reduceMotion()) return;
     root.classList.toggle('lean-down', scrollY > lastY);
     root.classList.toggle('lean-up', scrollY < lastY);
@@ -197,7 +202,9 @@ export function createMascot({ onOpen }) {
     if (busy || document.body.classList.contains('drawer-open') || document.body.classList.contains('on-landing')) return;
     clearTimeout(reactTimer);
     const r = el?.getBoundingClientRect();
-    const visible = r && r.bottom > 70 && r.top < innerHeight && r.width;
+    const scrolling = performance.now() - lastScrollAt < 400;
+    // 좁은 화면에서는 다가가면 내용을 가리므로 제자리에서 반응만 한다.
+    const visible = !scrolling && innerWidth > 600 && r && r.bottom > 70 && r.top < innerHeight && r.width;
     if (visible) {
       const y = Math.min(innerHeight - SIZE - MARGIN, Math.max(80, r.top + r.height / 2 - SIZE / 2));
       // 본문 양옆에 빈 여백이 있으면 그쪽에 선다(내용을 가리지 않게).
@@ -210,31 +217,79 @@ export function createMascot({ onOpen }) {
         place(right ? r.right + 10 : r.left - SIZE - 10, y);
       }
     }
-    root.classList.add('cheer');
-    mood('happy', 1800);
-    setTimeout(() => root.classList.remove('cheer'), 700);
-    say(text, { ms });
-    reactTimer = setTimeout(() => { if (!busy) home(); }, ms + 300);
+    moved = !!visible;
+    mood('happy', 1800 + (visible ? 1050 : 0));
+    // 걸어가는 동안에는 말풍선을 띄우지 않는다(말풍선이 좌우로 튀지 않게). 도착하면 폴짝 뛰며 말한다.
+    hush();
+    const myTurn = ++reactSeq;
+    arrived().then(() => {
+      if (myTurn !== reactSeq) return;
+      root.classList.add('cheer');
+      setTimeout(() => root.classList.remove('cheer'), 700);
+      say(text, { ms });
+      reactTimer = setTimeout(() => { if (!busy && myTurn === reactSeq) { moved = false; home(); } }, ms + 300);
+    });
   }
 
-  function clearHighlight() { ring.hidden = true; target = null; }
+  function clearHighlight() { ring.hidden = true; target = null; pinned = false; }
   function trackRing() {
     if (!target || ring.hidden) return;
     const r = target.getBoundingClientRect();
     Object.assign(ring.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
   }
   addEventListener('scroll', trackRing, { passive: true });
-  addEventListener('resize', () => { trackRing(); if (!busy) home(true); });
+  // 창 크기가 바뀌면 순간이동하지 않고, 화면 밖으로 나간 경우에만 안쪽으로 부드럽게 들인다.
+  // 모바일 주소창이 접히며 생기는 작은 높이 변화는 무시한다.
+  let lastW = innerWidth, lastH = innerHeight, resizeTimer;
+  addEventListener('resize', () => {
+    trackRing();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const widthChanged = Math.abs(innerWidth - lastW) > 2, bigHeight = Math.abs(innerHeight - lastH) > 140;
+      lastW = innerWidth; lastH = innerHeight;
+      SIZE = innerWidth <= 600 ? 64 : 80;
+      if (!pos || busy) return;
+      if (target) return follow();
+      if (widthChanged || bigHeight) { if (homeSpot || !moved) home(); else place(pos.x, pos.y); }
+    }, 180);
+  });
+
+  // 스크롤이 멈출 때까지(위치가 두 프레임 연속 같을 때까지, 최대 1.5초) 기다린다.
+  function settled(el) {
+    return new Promise(resolve => {
+      let last = null, same = 0; const start = performance.now();
+      (function check() {
+        const top = el.getBoundingClientRect().top;
+        same = last !== null && Math.abs(top - last) < 0.5 ? same + 1 : 0;
+        last = top;
+        if (same >= 2 || performance.now() - start > 1500) resolve(); else requestAnimationFrame(check);
+      })();
+    });
+  }
+  const arrived = () => new Promise(r => setTimeout(r, reduceMotion() || !root.classList.contains('walking') ? 0 : 1050));
+  function besideTarget(instant = false) {
+    const r = target.getBoundingClientRect();
+    const right = r.right + SIZE + MARGIN * 2 < innerWidth;
+    place(right ? r.right + 12 : r.left - SIZE - 12, r.top + r.height / 2 - SIZE / 2, instant);
+  }
+  // 안내 중 사용자가 스크롤하면 미미도 대상 옆에 붙어 따라간다(애니메이션 없이 즉시).
+  let pinned = false; // 대상 옆에 도착한 뒤에만 스크롤을 따라간다(걷는 중 따라가면 순간이동처럼 보임)
+  function follow() { if (pinned && target && !ring.hidden) besideTarget(true); }
+  addEventListener('scroll', () => { if (busy) follow(); }, { passive: true });
 
   // 대상 요소 옆으로 걸어가 테두리로 강조하고 설명한다.
   async function point(el, text, { actions = [], ms = 0 } = {}) {
     if (!el) return;
+    hush();
     el.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
-    await new Promise(r => setTimeout(r, reduceMotion() ? 0 : 450));
-    const r = el.getBoundingClientRect();
-    const right = r.right + SIZE + MARGIN * 2 < innerWidth;
-    place(right ? r.right + 12 : r.left - SIZE - 12, r.top + r.height / 2 - SIZE / 2);
+    await settled(el);
+    pinned = false;
     target = el; ring.hidden = false; trackRing();
+    besideTarget();
+    await arrived();
+    if (target !== el) return;
+    pinned = true;
+    besideTarget(true);
     say(text, { actions, ms });
   }
 
@@ -248,7 +303,7 @@ export function createMascot({ onOpen }) {
       }));
       if (!next) break;
     }
-    clearHighlight(); hush(); busy = false; home(); startWander();
+    clearHighlight(); hush(); busy = false; moved = false; home(); startWander();
   }
 
   // 한가할 때 정해진 지점(화면 가장자리)만 천천히 오간다. 본문을 가리지 않도록 모서리만 쓴다.
@@ -256,7 +311,7 @@ export function createMascot({ onOpen }) {
     stopWander();
     if (reduceMotion()) return;
     wanderTimer = setInterval(() => {
-      if (busy || homeSpot || !bubble.hidden || document.body.classList.contains('drawer-open')) return;
+      if (busy || moved || homeSpot || document.hidden || !bubble.hidden || document.body.classList.contains('drawer-open')) return;
       const spots = corners();
       const [x, y] = spots[Math.floor(Math.random() * spots.length)];
       place(x, y);

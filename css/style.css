@@ -674,3 +674,7 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 @keyframes landing-hop { 0%, 60%, 100% { transform: translateY(0); } 70% { transform: translateY(-12px) scale(1.03, .98); } 80% { transform: translateY(0) scale(1.06, .94); } 88% { transform: scale(.98, 1.03); } }
 .page-heading.centered { text-align: center; max-width: 760px; margin-inline: auto; }
 .mimi-zzz { font-size: 12px; }
+@media (max-width: 600px) {
+  main { padding-bottom: 6.5rem; } /* 오른쪽 아래 미미가 마지막 내용을 가리지 않게 */
+  .compare-aside.is-empty { display: none; }
+}
