@@ -471,3 +471,13 @@ main, .site-footer { position: relative; z-index: 1; }
 .advice-next > span { font-size: .8rem; font-weight: 700; color: var(--muted); margin-right: .2rem; }
 .profile-advice-button { margin: .2rem 0 .9rem; }
 .cite { font-weight: 700; color: var(--green); }
+
+/* 특기 찾기 화면의 프로필 요약 */
+.profile-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1rem; background: #f6f8fc; border: 1px solid #e6eaf2; border-radius: .8rem; padding: .9rem 1rem; margin-bottom: .4rem; }
+.profile-summary ul { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; }
+.profile-summary li { background: white; border: 1px solid #dbe3fb; border-radius: 2rem; padding: .3rem .75rem; font-size: .88rem; font-weight: 650; color: var(--navy); }
+.profile-summary li small { color: var(--muted); font-weight: 500; margin-left: .15rem; }
+.profile-summary li.more { background: transparent; border-style: dashed; color: var(--muted); }
+.profile-summary.empty p { flex: 1; min-width: 14rem; font-size: .9rem; color: var(--muted); }
+.profile-branch-note { margin-top: 1rem; }
+.search-card .card-title:not(:first-child) { margin-top: .4rem; }
