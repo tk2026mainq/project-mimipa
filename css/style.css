@@ -612,3 +612,17 @@ body:not([data-branch]) .landing-mimi [data-hat="army"], body[data-branch="army"
 .landing-actions .button { min-width: 13rem; }
 .landing-note { font-size: .82rem; color: var(--muted); max-width: 30rem; }
 @media (max-width: 560px) { .landing-actions { flex-direction: column; width: 100%; } .landing-actions .button { width: 100%; } .landing-mimi { width: 132px; height: 132px; } }
+
+/* 미미 반응 동작 */
+.mimi-eyes { transition: transform .15s ease-out; }
+.mimi.held { transition: none; cursor: grabbing; }
+.mimi.held .mimi-body-g { animation: none; transform: scale(1.08) rotate(-6deg); }
+.mimi.held .mimi-shadow { transform: scaleX(.6); opacity: .08; }
+.mimi-button { touch-action: none; cursor: grab; }
+.mimi.lean-down .mimi-body-g { animation: none; transform: rotate(7deg); transition: transform .15s; }
+.mimi.lean-up .mimi-body-g { animation: none; transform: rotate(-7deg); transition: transform .15s; }
+.mimi.cheer .mimi-body-g { animation: mimi-cheer .65s ease-out; }
+.mimi.stretch .mimi-body-g { animation: mimi-stretch 1.1s ease-in-out; }
+@keyframes mimi-cheer { 30% { transform: translateY(-14px) scale(1.06); } 60% { transform: translateY(0) scale(.96, 1.04); } }
+@keyframes mimi-stretch { 40% { transform: scale(.94, 1.12); } 70% { transform: scale(1.04, .95); } }
+@media (prefers-reduced-motion: reduce) { .mimi.cheer .mimi-body-g, .mimi.stretch .mimi-body-g, .mimi.lean-down .mimi-body-g, .mimi.lean-up .mimi-body-g { animation: none; transform: none; } }

@@ -41,7 +41,9 @@ export function createMascot({ onOpen }) {
   ring.hidden = true;
   document.body.append(ring);
 
-  let bubbleTimer, wanderTimer, busy = false, pos = null, target = null;
+  let bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
+  let homeSpot = null; // 사용자가 끌어다 놓은 자리
+  try { homeSpot = JSON.parse(sessionStorage.getItem('mimi.spot') || 'null'); } catch { /* ignore */ }
 
   function place(x, y, instant = false) {
     const maxX = innerWidth - SIZE - MARGIN, maxY = innerHeight - SIZE - MARGIN;
@@ -59,7 +61,10 @@ export function createMascot({ onOpen }) {
     [MARGIN, innerHeight - SIZE - MARGIN],
     [innerWidth - SIZE - MARGIN, innerHeight * 0.45],
   ];
-  function home(instant = false) { const [x, y] = corners()[0]; place(x, y, instant); }
+  function home(instant = false) {
+    const [x, y] = homeSpot ? [homeSpot.x * innerWidth, homeSpot.y * innerHeight] : corners()[0];
+    place(x, y, instant);
+  }
 
   function say(text, { actions = [], ms = 6000 } = {}) {
     clearTimeout(bubbleTimer);
@@ -80,7 +85,93 @@ export function createMascot({ onOpen }) {
     if (action) { const a = bubble._actions[Number(action.dataset.i)]; hush(); a?.run(); return; }
     onOpen();
   });
-  button.addEventListener('click', () => { hush(); clearHighlight(); onOpen(); });
+  // 끌어서 옮기기: 6px 넘게 움직이면 드래그, 아니면 클릭으로 대화창을 연다.
+  let drag = null, dragged = false;
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    drag = { sx: event.clientX, sy: event.clientY, ox: pos.x, oy: pos.y };
+    dragged = false;
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const dx = event.clientX - drag.sx, dy = event.clientY - drag.sy;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    if (!dragged) { dragged = true; hush(); clearHighlight(); stopWander(); root.classList.add('held'); }
+    place(drag.ox + dx, drag.oy + dy, true);
+  });
+  button.addEventListener('pointerup', () => {
+    if (!drag) return;
+    drag = null;
+    if (!dragged) return;
+    root.classList.remove('held');
+    homeSpot = { x: pos.x / innerWidth, y: pos.y / innerHeight };
+    try { sessionStorage.setItem('mimi.spot', JSON.stringify(homeSpot)); } catch { /* ignore */ }
+    say(['여기 있을게요!', '이 자리 좋네요.', '휴, 이사 완료!'][Math.floor(Math.random() * 3)], { ms: 2000 });
+  });
+  button.addEventListener('click', event => {
+    if (dragged) { event.preventDefault(); dragged = false; return; }
+    hush(); clearHighlight(); onOpen();
+  });
+  // 키보드로도 옮길 수 있게: Alt+방향키
+  button.addEventListener('keydown', event => {
+    if (!event.altKey || !event.key.startsWith('Arrow')) return;
+    event.preventDefault();
+    const step = 40, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+    place(pos.x + d[0], pos.y + d[1]);
+    homeSpot = { x: pos.x / innerWidth, y: pos.y / innerHeight };
+  });
+
+  // 눈이 마우스를 따라본다(최대 2px).
+  const eyes = root.querySelector('.mimi-eyes');
+  addEventListener('pointermove', event => {
+    if (reduceMotion() || !pos) return;
+    const cx = pos.x + SIZE / 2, cy = pos.y + SIZE / 2;
+    const dx = event.clientX - cx, dy = event.clientY - cy, len = Math.hypot(dx, dy) || 1;
+    eyes.style.transform = `translate(${(dx / len) * 2}px, ${(dy / len) * 2}px)`;
+    poke();
+  }, { passive: true });
+
+  // 스크롤하면 그 방향으로 몸을 기울이고, 멈추면 바로 선다.
+  let scrollTimer, lastY = scrollY;
+  addEventListener('scroll', () => {
+    if (reduceMotion()) return;
+    root.classList.toggle('lean-down', scrollY > lastY);
+    root.classList.toggle('lean-up', scrollY < lastY);
+    lastY = scrollY;
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => root.classList.remove('lean-down', 'lean-up'), 220);
+    poke();
+  }, { passive: true });
+
+  // 한동안 아무 입력이 없으면 기지개를 켜거나 한마디 한다.
+  let idleLine = () => '';
+  function poke() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (busy || !bubble.hidden || document.body.classList.contains('drawer-open') || document.body.classList.contains('on-landing')) return;
+      root.classList.add('stretch');
+      setTimeout(() => root.classList.remove('stretch'), 1200);
+      const line = idleLine();
+      if (line) say(line, { ms: 5000 });
+    }, 30000);
+  }
+
+  // 사용자 행동에 반응: 대상 근처로 잠깐 다가가 한마디 하고 제자리로 돌아온다.
+  function react(el, text, { ms = 3800 } = {}) {
+    if (busy || document.body.classList.contains('drawer-open') || document.body.classList.contains('on-landing')) return;
+    clearTimeout(reactTimer);
+    const r = el?.getBoundingClientRect();
+    const visible = r && r.bottom > 70 && r.top < innerHeight && r.width;
+    if (visible) {
+      const right = r.right + SIZE + MARGIN * 2 < innerWidth;
+      place(right ? r.right + 10 : r.left - SIZE - 10, Math.min(innerHeight - SIZE - MARGIN, Math.max(80, r.top + r.height / 2 - SIZE / 2)));
+    }
+    root.classList.add('cheer');
+    setTimeout(() => root.classList.remove('cheer'), 700);
+    say(text, { ms });
+    reactTimer = setTimeout(() => { if (!busy) home(); }, ms + 300);
+  }
 
   function clearHighlight() { ring.hidden = true; target = null; }
   function trackRing() {
@@ -121,7 +212,7 @@ export function createMascot({ onOpen }) {
     stopWander();
     if (reduceMotion()) return;
     wanderTimer = setInterval(() => {
-      if (busy || !bubble.hidden || document.body.classList.contains('drawer-open')) return;
+      if (busy || homeSpot || !bubble.hidden || document.body.classList.contains('drawer-open')) return;
       const spots = corners();
       const [x, y] = spots[Math.floor(Math.random() * spots.length)];
       place(x, y);
@@ -131,16 +222,19 @@ export function createMascot({ onOpen }) {
 
   home(true);
   startWander();
+  poke();
   const LINES = { army: '육군 모드예요! 전투모 착용 완료.', navy: '해군 모드예요! 세일러모를 썼어요.', air: '공군 모드예요! 날개 배지 반짝.', marine: '해병 모드예요! 팔각모 착용!' };
   function setBranch(branch, announce = false) {
     const key = BRANCH_KEY[branch] ?? 'army';
     document.body.dataset.branch = key;
     if (root.dataset.branch === key) return;
     root.dataset.branch = key;
-    if (announce) { root.classList.add('changing'); setTimeout(() => root.classList.remove('changing'), 600); say(LINES[key], { ms: 3000 }); }
+    if (announce) { root.classList.add('changing'); setTimeout(() => root.classList.remove('changing'), 600); }
   }
   return {
-    setBranch, say, hush, point, tour, home, clearHighlight,
+    setBranch, say, hush, point, tour, home, clearHighlight, react,
+    setIdleLine(fn) { idleLine = fn; },
+    branchLine: branch => LINES[BRANCH_KEY[branch] ?? 'army'],
     setOpen(open) { button.setAttribute('aria-expanded', String(open)); root.classList.toggle('docked', open); if (open) { clearHighlight(); hush(); } },
     get busy() { return busy; },
   };

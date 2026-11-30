@@ -95,7 +95,13 @@ function ensureQuery() {
     if (queryState !== job) return;
     job.results = matchPositions(positions, { ...selected, recruitment: '' }, groups.flat()); job.status = 'ready';
     for (const result of job.results) evidenceById.set(result.position.id, result.links);
-    if (location.hash === '#/candidates') render(false);
+    if (location.hash === '#/candidates') {
+      render(false);
+      const n = job.results.length;
+      setTimeout(() => n
+        ? mascot?.react(document.querySelector('.heading-count'), selected.selected.length ? `${selected.branch}에서 ${n}개 찾았어요! 조건 정보가 있는 후보가 먼저 나와요.` : `${selected.branch} 특기 ${n}개예요. 프로필을 담으면 나와 연결된 것만 볼 수 있어요.`)
+        : mascot?.react(document.querySelector('.empty'), '이 조건으로는 연결된 특기를 못 찾았어요. 다른 군이나 프로필 항목을 바꿔 볼까요?'), 300);
+    }
   }).catch(() => { if (queryState === job) { job.status = 'failed'; if (location.hash === '#/candidates') render(false); } });
 }
 function ensureAI() {
@@ -306,6 +312,8 @@ function addName(index) {
   if (!conditions.selected.some(s => selectionKey(s) === selectionKey(selection))) conditions.selected.push(selection);
   changedConditions(); saveProfile(); render(false); document.querySelector('#name-search').focus();
   announce(`${name}을(를) 프로필에 담았어요. 지금 ${conditions.selected.length}개예요.`);
+  const added = [...document.querySelectorAll('.cart-group li')].find(li => li.textContent.includes(name));
+  mascot?.react(added, conditions.selected.length === 1 ? `${name} 담기 완료! 하나 더 담아도 좋아요.` : `${name}까지 ${conditions.selected.length}개! 다 담았으면 아래 버튼으로 특기를 찾아요.`);
 }
 main.addEventListener('input', event => {
   if (event.target.id === 'name-search') updateSuggestions();
@@ -329,6 +337,7 @@ main.addEventListener('change', event => {
   const { name, value, checked } = event.target;
   if (name === 'branch' && BRANCHES.includes(value)) {
     conditions.branch = value; conditions.recruitment = ''; conditions.joinedOnly = false; changedConditions(); saveProfile(); render(false);
+    mascot?.react(document.querySelector('input[name=branch]:checked')?.closest('label'), mascot.branchLine(value));
   } else if (name === 'type') { conditions.type = value; render(false); }
   else if (name === 'recruitment') { conditions.recruitment = value; }
   else if (name === 'joinedOnly') { conditions.joinedOnly = checked; render(false); announce(document.querySelector('#result-count').textContent); }
@@ -366,11 +375,13 @@ main.addEventListener('click', event => {
   const button = event.target.closest('[data-compare]');
   if (button) {
     const result = toggleCompare(compared, button.dataset.compare, validIds());
-    if (result.status === 'full') return announce('비교함에는 최대 3개까지 담을 수 있습니다.');
+    if (result.status === 'full') { mascot?.react(document.querySelector('#compare-aside') || document.querySelector('[data-nav=compare]'), '비교함이 꽉 찼어요! 하나 빼고 다시 담아 주세요.'); return announce('비교함에는 최대 3개까지 담을 수 있습니다.'); }
     if (result.status === 'invalid') return;
     compared = result.ids; saveCompare();
     if (location.hash === '#/compare') render(false); else { updateCompare(); const aside = document.querySelector('#compare-aside'); if (aside) aside.innerHTML = compareAside(); }
     announce(`비교함 ${compared.length}개 · ${result.status === 'added' ? '담았습니다.' : '뺐습니다.'}`);
+    if (result.status === 'added' && location.hash !== '#/compare') mascot?.react(document.querySelector('#compare-aside') || document.querySelector('[data-nav=compare]'),
+      compared.length >= 2 ? `비교함 ${compared.length}개! 이제 나란히 비교해 볼까요?` : '비교함에 담았어요. 하나 더 담으면 비교할 수 있어요.');
   }
 });
 window.addEventListener('offline', () => { if (ai?.status === 'loading') aiClient.cancel(); });
@@ -430,7 +441,8 @@ const TOURS = {
 const tipped = new Set();
 function routeTip() {
   const key = routeKey();
-  if (!mascot || !key || tipped.has(key) || !drawer.hidden) return;
+  // 후보 목록은 결과가 나오면 개수와 함께 반응하므로 도착 인사는 생략한다.
+  if (!mascot || !key || key === 'candidates' || tipped.has(key) || !drawer.hidden) return;
   tipped.add(key);
   setTimeout(() => mascot.say(TIPS[key](), { actions: TOURS[key] ? [{ label: '화면 안내', run: () => mascot.tour(TOURS[key]) }] : [], ms: 0 }), 600);
 }
@@ -508,6 +520,7 @@ async function start() {
     compared = readCompare();
     mascot = createMascot({ onOpen: () => (drawer.hidden ? openDrawer() : closeDrawer()) });
     mascot.setBranch(conditions.branch);
+    mascot.setIdleLine(() => { const key = routeKey(); return key && TIPS[key] ? TIPS[key]() : ''; });
     render(false); routeTip();
     window.addEventListener('hashchange', () => { render(); routeTip(); });
     window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) { compared = readCompare(); if (location.hash === '#/compare') render(false); else updateCompare(); } });
