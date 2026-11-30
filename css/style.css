@@ -283,3 +283,16 @@ div.advice-facts { padding-inline-start: 0; }
   .site-header nav { flex-wrap: wrap; justify-content: flex-start; }
   .site-header nav a { padding-inline: .5rem; }
 }
+
+.advice-chart { margin: 1rem 0; padding: 1rem; border: 1px solid var(--line, #ced9d3); border-radius: .6rem; }
+.advice-chart figcaption, .advice-chart caption { font-weight: 700; text-align: left; padding-bottom: .5rem; }
+.advice-chart svg { display: block; width: min(100%, 26rem); height: auto; fill: #19634e; }
+.advice-chart text { fill: #203b32; font: 14px system-ui, sans-serif; }
+.chart-track, .chart-mark { stroke: #dde7e2; stroke-width: 7; stroke-linecap: round; }
+.chart-mark { stroke: #28775f; }
+.advice-chart table { min-width: 0; width: 100%; table-layout: fixed; overflow-wrap: anywhere; }
+.advice-original, .advice-generation-note { margin-top: .75rem; }
+.advice-original li { overflow-wrap: anywhere; }
+.advice-chart th, .advice-chart td, .advice-chart tr > th:first-child {
+  position: static; min-width: 0; width: auto; padding: .55rem; max-width: none;
+}

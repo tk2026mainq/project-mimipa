@@ -2,8 +2,24 @@ import { BRANCHES } from './logic.js';
 import {
   PATTERNS, PATTERN_EXAMPLES, choosePattern, findBranches, findNamedSlots, findSpecialties, specialtyLabel,
 } from './advice.js';
-import { adviceFallback, buildAdviceAnswer, isLinkAnswer } from './advice-answers.js';
-import { escape } from './view.js';
+import { adviceFallback, buildAdviceResult, isLinkAnswer } from './advice-answers.js';
+import { escape, link } from './view.js';
+
+import { buildChart, renderChart } from './advice-charts.js';
+import { requestAnswer, FALLBACK_NOTE } from './llm.js';
+import { RELAY_URL } from './config.js';
+
+const fallbackNote = `<p class="hint advice-generation-note">${FALLBACK_NOTE}</p>`;
+export function renderAdviceResult(result, generated, pending = false) {
+  const chart = renderChart(buildChart(result, generated?.chart));
+  if (!generated) return result.body + chart + result.footer + (pending
+    ? '<p class="hint" role="status">자연스러운 답변을 만들고 있어요.</p>' : fallbackNote);
+  const facts = result.facts.map(f => `<li>[${escape(f.id)}] ${escape(f.label)} · ${escape(f.value)}
+    <small class="meta"> · ${f.source.split(' ').map(url => link(url, '출처')).join(' · ')} · 자료 확인일 ${escape(f.checkedAt)}</small></li>`).join('');
+  return `<small class="meta">AI가 공식 자료를 문장으로 엮은 답변입니다</small>
+    <p>${escape(generated.answer)}</p>${result.footer}${result.note ? `<p class="hint">${escape(result.note)}</p>` : ''}${chart}
+    <details class="advice-original"><summary>원래 자료 보기</summary>${result.body}<ul>${facts}</ul></details>`;
+}
 
 const QUESTION_LIMIT = 500;
 const OPTION_LIMIT = 30;
@@ -87,12 +103,21 @@ export function createAdviceScreen(context, catalog, client) {
     const revision = turn.revision;
     transition(turn, 'lookup', '공식 자료에서 답을 찾고 있습니다.');
     try {
-      const result = await buildAdviceAnswer(turn.pattern, slots, context);
+      const result = await buildAdviceResult(turn.pattern, slots, context);
       if (turn.revision !== revision) return;
-      turn.answer = result;
+      const { facts, allowedLinks } = result;
+      const payload = { question: turn.question, pattern: turn.pattern, facts, allowedLinks };
+      let generated = null;
+      if (RELAY_URL && result.canGenerate && facts.length && turn.question.length <= 300) {
+        turn.answer = renderAdviceResult(result, null, true);
+        transition(turn, 'answer');
+        generated = await requestAnswer(payload);
+        if (turn.revision !== revision) return;
+      }
+      turn.answer = renderAdviceResult(result, generated);
     } catch {
       if (turn.revision !== revision) return;
-      turn.answer = adviceFallback(turn.pattern, slots, context);
+      turn.answer = adviceFallback(turn.pattern, slots, context) + fallbackNote;
       turn.retry = () => answer(turn, slots);
     }
     transition(turn, 'answer');
@@ -117,7 +142,7 @@ export function createAdviceScreen(context, catalog, client) {
       });
     } catch {
       if (turn.revision !== revision) return;
-      turn.answer = adviceFallback('P01', { branch }, context);
+      turn.answer = adviceFallback('P01', { branch }, context) + fallbackNote;
       turn.retry = () => findEligibility(turn, branch);
       transition(turn, 'answer');
     }
@@ -258,8 +283,9 @@ export function createAdviceScreen(context, catalog, client) {
       root = thread = undefined;
     },
     html: () => `<section class="advice">
-      <header class="page-heading"><h1>AI 조언</h1><p>AI는 질문 유형만 분류하고, 답의 내용은 병무청 공식 자료에서 그대로 가져옵니다. 지원 자격이나 합격 여부는 판정하지 않습니다.</p></header>
+      <header class="page-heading"><h1>AI 조언</h1><p>질문 유형에 맞는 병무청 공식 자료와 확인일을 보여 드립니다. 지원 자격이나 합격 여부는 판정하지 않습니다.</p></header>
       <div class="advice-starter panel">
+        ${RELAY_URL ? '<p class="hint">자연스러운 답변을 위해 질문과 조회 근거를 릴레이를 통해 Anthropic에 보냅니다. 개인정보는 입력하지 마세요.</p>' : ''}
         <h2>예시 질문</h2>
         <div class="advice-chips">${examples.map((example, index) => `<button type="button" class="chip filter-chip" data-example="${index}">${escape(example)}</button>`).join('')}</div>
         <details><summary>질문 유형 직접 선택</summary>${patternMenu()}</details>
