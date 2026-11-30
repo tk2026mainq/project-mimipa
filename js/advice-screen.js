@@ -1,6 +1,6 @@
 import { BRANCHES } from './logic.js';
 import {
-  PATTERNS, PATTERN_EXAMPLES, choosePattern, findBranches, findNamedSlots, findSpecialties, specialtyLabel,
+  PATTERNS, PATTERN_EXAMPLES, choosePattern, keywordPattern, findBranches, findNamedSlots, findSpecialties, specialtyLabel,
 } from './advice.js';
 import { adviceFallback, buildAdviceResult, isLinkAnswer } from './advice-answers.js';
 import { escape, link } from './view.js';
@@ -71,7 +71,12 @@ function showOptions(node, picker, query = '') {
 
 export function createAdviceScreen(context, catalog, client) {
   const turns = [];
-  let root, thread, classification;
+  let root, thread, classification, warming = null;
+  // 대화창을 열면 모델과 예시 문장 임베딩을 미리 준비해 첫 질문을 빠르게 한다.
+  function warm() {
+    if (warming || navigator.onLine === false) return;
+    warming = client.scoreExamples('준비', PATTERN_EXAMPLES).catch(() => {}).then(() => {});
+  }
 
   function update(turn, focus = false) {
     const item = thread?.children[turn.index];
@@ -212,11 +217,15 @@ export function createAdviceScreen(context, catalog, client) {
       client.cancel();
     }
     const turn = addTurn(question);
+    const quick = keywordPattern(question);
+    if (quick) { selectPattern(turn, quick); thread.lastElementChild.scrollIntoView({ block: 'nearest' }); return; }
     classification = turn;
     transition(turn, 'classifying', '질문 유형을 분류할 모델을 불러오고 있습니다.');
     thread.lastElementChild.scrollIntoView({ block: 'nearest' });
     try {
       if (navigator.onLine === false) throw new Error('offline');
+      await warming;
+      if (classification !== turn) return;
       const scores = await client.scoreExamples(question, PATTERN_EXAMPLES, stage => {
         if (classification !== turn) return;
         // Update only the status so opening the manual menu survives worker progress messages.
@@ -306,6 +315,7 @@ export function createAdviceScreen(context, catalog, client) {
 
   return {
     mount,
+    warm,
     profileAdvice,
     leave() {
       // Conversation and any in-flight reply live only while this screen is open.

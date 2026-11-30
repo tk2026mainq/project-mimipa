@@ -163,3 +163,24 @@ export function mentionedNames(question, names) {
   // 더 긴 이름 안에 들어가는 짧은 이름은 뺀다(예: '전자공학' 안의 '공학').
   return found.filter(a => !found.some(b => b !== a && b.name.length > a.name.length && b.name.includes(a.name))).slice(0, 3);
 }
+
+// 빠른 길: 질문에 분명한 핵심어가 하나의 유형만 가리키면 모델 없이 바로 분류한다.
+// 여러 유형이 걸리거나 아무것도 없으면 null을 돌려 기존 임베딩 분류로 넘긴다.
+const KEYWORDS = [
+  ['P12', /신체등급.*(기준|판정)|판정\s*기준/],
+  ['P11', /배점|커트라인|합격\s*점수|컷\s*라인/],
+  ['P10', /서류|제출/],
+  ['P08', /경쟁률|지원\s*현황|몇\s*명.*지원/],
+  ['P09', /무슨\s*일|하는\s*일|업무|임무|뭐\s*하는/],
+  ['P07', /언제|일정|접수|마감|입영\s*시기/],
+  ['P06', /연간\s*모집|상시\s*모집|일\s*년\s*내내/],
+  ['P05', /면접/],
+  ['P04', /비교|차이|\bvs\b/i],
+  ['P03', /신체\s*조건|신장|체중|몸무게|시력|색약|문신|키(?:가|는|\s)/],
+  ['P02', /인정\s*(되는\s*)?(전공|자격|학과)|(필요한|되는)\s*(전공|자격|학과)|(어떤|무슨)\s*(전공|자격|학과).*(되|인정|필요)/],
+  ['P01', /(전공|자격증?|면허|학과).*(특기|지원|갈\s*수|할\s*수|뭐|어디)/],
+];
+export function keywordPattern(question) {
+  const hits = KEYWORDS.filter(([, re]) => re.test(question)).map(([id]) => id);
+  return hits.length === 1 ? hits[0] : null;
+}

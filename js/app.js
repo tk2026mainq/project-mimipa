@@ -370,6 +370,7 @@ function openDrawer() {
   advice.mount(drawer.querySelector('.drawer-body'));
   drawer.hidden = false;
   document.body.classList.add('drawer-open');
+  advice.warm();
   mascot?.setOpen(true);
   drawer.querySelector('#advice-question')?.focus();
 }
