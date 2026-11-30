@@ -144,3 +144,22 @@ export function findSpecialties(question, catalog, pattern) {
 
 export const specialtyLabel = (p, includeRecruitment = true) =>
   `${p.군} · ${p.특기명} · ${p.특기코드}${includeRecruitment ? ` · ${p.모집구분 || '모집구분 확인 필요'}` : ''}`;
+
+// 자동입력 제안용: 질문 속 공식 이름을 낱말 경계(앞은 글자가 아니고, 뒤는 공백·조사·'전공' 등)로만 찾는다.
+const PARTICLE = /^(?:\s|$|[.,!?~)]|이|가|은|는|을|를|도|과|와|로|으로|이랑|랑|이고|인데|이에요|예요|이야|이라|라서|전공|학과|과정|자격증|자격|면허)/u;
+export function mentionedNames(question, names) {
+  const text = question.normalize('NFC');
+  const found = [];
+  for (const option of names) {
+    if (option.name.length < 2) continue;
+    let at = text.indexOf(option.name);
+    while (at !== -1) {
+      const before = text[at - 1] ?? '';
+      const rest = text.slice(at + option.name.length);
+      if (!/[\p{L}\p{N}]/u.test(before) && PARTICLE.test(rest)) { found.push(option); break; }
+      at = text.indexOf(option.name, at + 1);
+    }
+  }
+  // 더 긴 이름 안에 들어가는 짧은 이름은 뺀다(예: '전자공학' 안의 '공학').
+  return found.filter(a => !found.some(b => b !== a && b.name.length > a.name.length && b.name.includes(a.name))).slice(0, 3);
+}

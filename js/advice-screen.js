@@ -205,6 +205,7 @@ export function createAdviceScreen(context, catalog, client) {
   async function ask(text) {
     const question = text.trim().slice(0, QUESTION_LIMIT);
     if (!question) return;
+    context.onQuestion?.(question);
     if (classification) {
       transition(classification, 'menu', '질문 유형을 직접 선택해 주세요.');
       classification = undefined;

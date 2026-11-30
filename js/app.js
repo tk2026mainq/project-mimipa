@@ -1,7 +1,7 @@
 import { BRANCHES, FALLBACK, createCatalog, matchPositions, filterCandidates, recruitmentGroups, searchNames, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
 import { createSimilarityClient } from './ai.js';
-import { adviceCatalog } from './advice.js';
+import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
 import { createMascot } from './mascot.js';
 import { escape, URLS, official, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
@@ -418,6 +418,54 @@ function routeTip() {
   tipped.add(key);
   setTimeout(() => mascot.say(TIPS[key](), { actions: TOURS[key] ? [{ label: '화면 안내', run: () => mascot.tour(TOURS[key]) }] : [], ms: 0 }), 600);
 }
+// 자동입력 제안: 질문에 나온 군·공식 이름을 찾아 "담을까요?"라고 묻고, 사용자가 누를 때만 프로필에 반영한다.
+const allNames = new Map();
+async function namesFor(branch) {
+  if (!allNames.has(branch)) {
+    const types = Object.keys(manifest.branches[branch]?.nameFiles ?? {});
+    allNames.set(branch, Promise.all(types.map(async type => (await store.names(manifest, branch, type)).map(name => ({ type, name })))).then(r => r.flat()));
+  }
+  return allNames.get(branch);
+}
+async function suggestFromQuestion(question) {
+  const offers = [];
+  const branches = findBranches(question).filter(b => b !== conditions.branch);
+  if (branches.length === 1) offers.push({ kind: 'branch', value: branches[0], text: `관심 군을 <strong>${escape(branches[0])}</strong>으로 바꿀까요?` });
+  try {
+    const names = await namesFor(branches.length === 1 ? branches[0] : conditions.branch);
+    for (const n of mentionedNames(question, names)) {
+      if (conditions.selected.some(s => selectionKey(s) === selectionKey(n))) continue;
+      offers.push({ kind: 'name', value: n, text: `<strong>${escape(n.name)}</strong>(${escape(n.type)})을 내 프로필에 담을까요?` });
+    }
+  } catch { /* 이름 목록을 못 불러오면 제안하지 않는다 */ }
+  if (!offers.length) return;
+  const form = drawer.querySelector('#advice-form');
+  if (!form) return;
+  let box = drawer.querySelector('.autofill');
+  if (!box) { box = document.createElement('section'); box.className = 'autofill'; box.setAttribute('aria-label', '미미의 입력 제안'); form.before(box); }
+  box.innerHTML = `<p class="autofill-title"><span class="advice-avatar small" aria-hidden="true"></span>대화에서 알게 된 내용을 채워 둘까요?</p><ul>${offers.map((o, i) =>
+    `<li data-offer="${i}"><span>${o.text}</span><span class="autofill-actions"><button type="button" class="button primary" data-accept="${i}">${o.kind === 'branch' ? '바꾸기' : '담기'}</button><button type="button" class="button text-button" data-skip="${i}">괜찮아요</button></span></li>`).join('')}</ul>`;
+  box._offers = offers;
+}
+drawer.addEventListener('click', event => {
+  const box = event.target.closest('.autofill');
+  if (!box) return;
+  const accept = event.target.closest('[data-accept]'), skip = event.target.closest('[data-skip]');
+  if (!accept && !skip) return;
+  const i = Number((accept || skip).dataset.accept ?? (accept || skip).dataset.skip);
+  const offer = box._offers[i];
+  const item = box.querySelector(`[data-offer="${i}"]`);
+  if (accept && offer) {
+    if (offer.kind === 'branch') { conditions.branch = offer.value; conditions.recruitment = ''; }
+    else if (!conditions.selected.some(s => selectionKey(s) === selectionKey(offer.value))) conditions.selected.push({ ...offer.value });
+    changedConditions(); saveProfile();
+    if (isHome() || isProfile()) render(false);
+    item.innerHTML = `<span>✓ ${offer.kind === 'branch' ? `관심 군을 ${escape(offer.value)}으로 바꿨어요.` : `${escape(offer.value.name)}을(를) 프로필에 담았어요.`}</span>`;
+    announce(offer.kind === 'branch' ? `관심 군을 ${offer.value}으로 바꿨어요.` : `${offer.value.name}을(를) 프로필에 담았어요.`);
+  } else item?.remove();
+  if (!box.querySelector('[data-accept]')) setTimeout(() => box.remove(), 2500);
+});
+
 function startTour() { closeDrawer(); const steps = TOURS[routeKey()]; if (steps) mascot.tour(steps); else mascot.say('이 화면은 따로 안내할 게 없어요.'); }
 
 async function start() {
@@ -425,7 +473,7 @@ async function start() {
     [d1, manifest, report] = await Promise.all(['specialties.json', 'eligibility/index.json', 'join-report.json'].map(store.get));
     if (d1.meta.complete !== true || manifest.meta.complete !== true || manifest.version !== 2) throw new Error('완성 사본 필요');
     positions = createCatalog(d1, manifest, report);
-    advice = createAdviceScreen({ d1, manifest, store, positions, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }), onTour: startTour }, adviceCatalog(d1, positions), aiClient);
+    advice = createAdviceScreen({ d1, manifest, store, positions, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }), onTour: startTour, onQuestion: question => { suggestFromQuestion(question); } }, adviceCatalog(d1, positions), aiClient);
     readProfile(); updateProfileCount();
     compared = readCompare();
     mascot = createMascot({ onOpen: () => (drawer.hidden ? openDrawer() : closeDrawer()) });
