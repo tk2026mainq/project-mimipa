@@ -230,6 +230,10 @@ export function createAdviceScreen(context, catalog, client) {
       update(turn);
     }
     const question = root.querySelector('#advice-question');
+    root.querySelector('#advice-question').addEventListener('keydown', event => {
+      // Enter 전송, Shift+Enter 줄바꿈. 한글 조합 중(isComposing)에는 전송하지 않는다.
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); event.target.form.requestSubmit(); }
+    });
     root.querySelector('#advice-form').addEventListener('submit', event => {
       event.preventDefault();
       const value = question.value;
@@ -283,18 +287,20 @@ export function createAdviceScreen(context, catalog, client) {
       root = thread = undefined;
     },
     html: () => `<section class="advice">
-      <header class="page-heading"><h1>AI 조언</h1><p>질문 유형에 맞는 병무청 공식 자료와 확인일을 보여 드립니다. 지원 자격이나 합격 여부는 판정하지 않습니다.</p></header>
-      <div class="advice-starter panel">
-        <h2>예시 질문</h2>
+      <header class="page-heading compact advice-heading"><span class="eyebrow">AI 조언</span><h1>병무청 자료로 답하는 도우미</h1><p>AI는 질문 유형만 분류하고, 답의 내용은 병무청 공식 자료에서 가져와요. 지원 자격이나 합격 여부는 판정하지 않아요.</p></header>
+      <div class="advice-starter advice-welcome">
+        <span class="advice-avatar" aria-hidden="true">미</span>
+        <div class="advice-bubble"><p><strong>안녕하세요!</strong> 전공·자격으로 찾을 수 있는 특기, 면접 여부, 신체조건, 접수 일정 등을 물어보세요.</p>
+        <h2 class="sr-only">예시 질문</h2>
         <div class="advice-chips">${examples.map((example, index) => `<button type="button" class="chip filter-chip" data-example="${index}">${escape(example)}</button>`).join('')}</div>
-        <details><summary>질문 유형 직접 선택</summary>${patternMenu()}</details>
+        <details><summary>질문 유형 직접 고르기</summary>${patternMenu()}</details></div>
       </div>
       <ol class="advice-thread" aria-label="질문과 답변" aria-live="polite"></ol>
-      <form class="panel advice-form" id="advice-form" autocomplete="off">
-        <label class="field-title" for="advice-question">질문 입력</label>
-        <p class="hint" id="advice-privacy">질문에 이름·연락처 등 개인정보를 적지 마세요.${RELAY_URL ? ' 자연스러운 답변을 위해 질문과 조회 근거를 릴레이를 통해 Google Gemini에 보냅니다.' : ''}</p>
-        <textarea id="advice-question" aria-describedby="advice-privacy" maxlength="${QUESTION_LIMIT}" required autocomplete="off" placeholder="전공·자격, 특기명 또는 모집 일정에 대해 물어보세요."></textarea>
+      <form class="advice-form advice-composer" id="advice-form" autocomplete="off">
+        <label class="sr-only" for="advice-question">질문 입력</label>
+        <textarea id="advice-question" aria-describedby="advice-privacy" maxlength="${QUESTION_LIMIT}" rows="1" required autocomplete="off" placeholder="예: 육군 정보보호병 면접 있어?"></textarea>
         <button class="button primary" type="submit">질문하기</button>
+        <p class="hint" id="advice-privacy">이름·연락처 등 개인정보는 적지 마세요.${RELAY_URL ? ' 자연스러운 답변을 위해 질문과 조회 근거를 중계 서버를 거쳐 Google Gemini에 보내요.' : ''}</p>
       </form>
     </section>`,
   };

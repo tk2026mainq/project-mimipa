@@ -41,7 +41,7 @@ function compareButton(p) {
 }
 function updateCompare() {
   document.querySelector('#compare-count').textContent = compared.length;
-  document.querySelectorAll('[data-compare]').forEach(button => {
+  document.querySelectorAll('[data-compare]:not(.aside-remove)').forEach(button => {
     const p = positions.find(p => p.id === button.dataset.compare);
     const selected = compared.includes(p.id);
     button.textContent = selected ? '비교에서 빼기' : '비교에 담기';
@@ -96,22 +96,42 @@ function aiStatus() {
     : ai?.status === 'skipped' ? 'AI를 중단했습니다. 기본 후보 순서입니다.' : 'AI를 사용할 수 없거나 후보가 없어 기본 결과를 보여드립니다.';
   return `<aside class="panel ai-status"><strong>실험 기능 · 명칭 유사도</strong><p role="status">${message}</p><p class="hint">특기명·모집구분·선택한 연결 이름만 비교합니다. 업무 적합성이나 지원 자격을 판단하지 않습니다. AI 표시는 모델의 추정입니다.</p>${ai?.status === 'loading' ? '<button class="button secondary" data-ai-stop>AI 중단</button>' : '<button class="button secondary" data-ai-retry>AI 다시 시도</button>'}</aside>`;
 }
+function segmented(name, values, current, label) {
+  return `<fieldset class="segmented"><legend class="sr-only">${escape(label)}</legend>${values.map(v => `<label><input type="radio" name="${name}" value="${escape(v)}" ${v === current ? 'checked' : ''}><span>${escape(v)}</span></label>`).join('')}</fieldset>`;
+}
 function renderHome() {
   ensureNames();
   const recruitments = [...new Set(d1.specialties.filter(s => s.군 === conditions.branch).map(s => s.모집구분))].sort();
   const nameReady = namesState?.status === 'ready';
-  return `<section class="hero"><div><span class="eyebrow">내 전공·자격에서 시작하기</span><h1>공식 자료에 연결된<br>군 특기를 비교해 보세요</h1><p class="hero-description">내 전공이나 자격을 골라 관련 특기를 찾고, 모집 조건과 일정을 비교해 보세요.</p></div><aside class="hero-note"><h2>선택 → 후보 → 비교</h2><p>육군·해군·공군·해병의 특기를 최대 3개까지 비교할 수 있습니다.</p></aside></section>${caution()}
-    <form id="conditions-form"><div class="form-grid">
-    <section class="panel"><label class="field-title" for="branch">군</label><select id="branch" name="branch">${BRANCHES.map(b => `<option ${b === conditions.branch ? 'selected' : ''}>${b}</option>`).join('')}</select>
-    <label class="field-title" for="recruitment">모집구분 <span class="optional">선택</span></label><select id="recruitment" name="recruitment"><option value="">전체 · 조건 미연결 후보 포함</option>${recruitments.map(r => `<option ${r === conditions.recruitment ? 'selected' : ''}>${escape(r)}</option>`).join('')}</select><p class="hint">구분을 고르면 모집 조건 정보가 있는 해당 구분의 후보만 표시합니다.</p></section>
-    <section class="panel"><label class="field-title" for="name-type">전공·자격·면허</label><select id="name-type" name="type">${Object.keys(manifest.branches[conditions.branch].nameFiles).map(t => `<option ${conditions.type === t ? 'selected' : ''}>${escape(t)}</option>`).join('')}</select>
-      <label for="name-search">공식 이름 검색</label><input id="name-search" type="search" role="combobox" aria-label="공식 이름 검색" aria-autocomplete="list" aria-controls="name-suggestions" aria-describedby="name-status" aria-expanded="false" autocomplete="off" ${nameReady ? '' : 'disabled'} placeholder="이름 일부를 입력한 뒤 목록에서 선택">
-      <p id="name-status" class="hint" role="status">${nameReady ? '목록에서 고른 공식 이름만 조건에 추가됩니다. 여러 개 선택할 수 있습니다.' : namesState?.status === 'failed' ? '이름 목록을 불러오지 못했습니다.' : '이름 목록을 불러오고 있습니다.'}</p>${namesState?.status === 'failed' ? '<button type="button" class="button secondary" data-names-retry>이름 목록 재시도</button>' : ''}
-      <ul id="name-suggestions" class="suggestions" role="listbox" aria-label="공식 이름 검색 결과" hidden></ul>
-      <div class="tags selected-names" aria-label="선택한 이름">${conditions.selected.map((s, i) => `<button type="button" class="tag chip" data-remove-name="${i}" aria-label="${escape(s.name)} (${escape(s.type)}) 선택 해제">${escape(s.name)} (${escape(s.type)}) ×</button>`).join('')}</div>
-    </section>
-    <details class="panel full-width experiment" ${conditions.aiEnabled || conditions.workText ? 'open' : ''}><summary>실험 기능 · AI 명칭 유사도</summary><p class="hint">업무 설명 데이터가 없어 특기명 + 모집구분 + 선택한 연결 이름만 비교합니다. 이름 유사도로 후보 순서만 보조합니다.</p><label class="choice"><input type="checkbox" name="aiEnabled" ${conditions.aiEnabled ? 'checked' : ''}>명칭 유사도로 정렬하기</label><label for="work-text">자유 입력 <span class="optional">선택 · 최대 500자</span></label><textarea id="work-text" name="workText" maxlength="500">${escape(conditions.workText)}</textarea><p class="hint">사용을 선택하고 후보 목록을 열 때만 외부 AI 모델을 내려받습니다. 문장은 브라우저 안에서 처리하고 저장·전송하지 않습니다. 개인정보는 입력하지 마세요.</p></details></div>
-    <div class="form-bottom"><p>이름을 선택하지 않으면 해당 군의 특기 목록을 보여드립니다.<br>입력한 조건은 저장하지 않습니다. 비교함에 담은 후보만 이 브라우저에 저장합니다.</p><div class="actions"><button type="reset" class="button text-button">조건 초기화</button><button class="button primary" type="submit">후보 살펴보기</button></div></div></form>`;
+  const order = ['전공', '자격', '면허'];
+  const types = Object.keys(manifest.branches[conditions.branch].nameFiles).sort((a, b) => (order.indexOf(a) + 9) % 9 - (order.indexOf(b) + 9) % 9);
+  const typeWord = { 전공: '전공 이름', 자격: '자격증 이름', 면허: '면허 이름' }[conditions.type] || '이름';
+  return `<section class="home-hero"><span class="eyebrow">병무청 공공데이터 기반</span><h1>내 전공·자격증과<br>연결된 군 특기 찾기</h1>
+    <p class="hero-description">병무청 자료에서 내 전공·자격증과 연결된 특기를 찾고, 모집 조건과 일정을 비교해 보세요.</p></section>
+    <form id="conditions-form" class="search-card">
+      <div class="search-row"><span class="search-label" id="branch-label">어느 군?</span>${segmented('branch', BRANCHES, conditions.branch, '군')}</div>
+      <div class="search-row"><span class="search-label">무엇으로 찾을까요?</span>${segmented('type', types, conditions.type, '이름 종류')}</div>
+      <div class="search-field">
+        <label class="sr-only" for="name-search">${typeWord} 검색</label>
+        <input id="name-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="name-suggestions" aria-describedby="name-status" aria-expanded="false" autocomplete="off" ${nameReady ? '' : 'disabled'} placeholder="${nameReady ? `예: ${conditions.type === '전공' ? '컴퓨터공학' : conditions.type === '자격' ? '정보처리기사' : '운전면허'}` : '이름 목록을 불러오는 중…'}">
+        <ul id="name-suggestions" class="suggestions" role="listbox" aria-label="공식 이름 검색 결과" hidden></ul>
+      </div>
+      <p id="name-status" class="hint" role="status">${nameReady ? '목록에서 공식 이름을 골라 주세요. 여러 개 고를 수 있어요.' : namesState?.status === 'failed' ? '이름 목록을 불러오지 못했습니다.' : '이름 목록을 불러오고 있습니다.'}</p>${namesState?.status === 'failed' ? '<button type="button" class="button secondary" data-names-retry>이름 목록 재시도</button>' : ''}
+      <div class="selected-names" aria-label="선택한 이름">${conditions.selected.map((s, i) => `<button type="button" class="chip selected-chip" data-remove-name="${i}" aria-label="${escape(s.name)} (${escape(s.type)}) 선택 해제">${escape(s.name)} <small>${escape(s.type)}</small> <span aria-hidden="true">×</span></button>`).join('')}</div>
+      <details class="more-options" ${conditions.recruitment || conditions.aiEnabled || conditions.workText ? 'open' : ''}><summary>세부 조건</summary>
+        <label class="field-title" for="recruitment">모집구분</label><select id="recruitment" name="recruitment"><option value="">전체</option>${recruitments.map(r => `<option ${r === conditions.recruitment ? 'selected' : ''}>${escape(r)}</option>`).join('')}</select><p class="hint">구분을 고르면 모집 조건 정보가 있는 해당 구분의 후보만 보여 드려요.</p>
+        <div class="experiment"><label class="choice"><input type="checkbox" name="aiEnabled" ${conditions.aiEnabled ? 'checked' : ''}>실험 기능 · AI 명칭 유사도로 정렬</label><label class="sr-only" for="work-text">하고 싶은 일</label><textarea id="work-text" name="workText" maxlength="500" placeholder="하고 싶은 일을 적으면 이름이 비슷한 후보를 앞으로 정렬해요 (선택)">${escape(conditions.workText)}</textarea><p class="hint">특기명·모집구분·선택한 이름만 비교해 순서를 보조해요. 문장은 브라우저 안에서만 처리하며, 개인정보는 적지 마세요.</p></div>
+      </details>
+      <div class="search-actions"><button type="reset" class="button text-button">초기화</button><button class="button primary large" type="submit">${conditions.selected.length ? `특기 찾기 (${conditions.selected.length})` : `${escape(conditions.branch)} 특기 전체 보기`}</button></div>
+    </form>
+    <section class="home-cards">
+      <a class="home-card advice-card" href="#/advice"><span class="eyebrow">AI 조언</span><h2>궁금한 걸 물어보세요</h2><p>“정보보호병 면접 있어?”처럼 물으면 병무청 자료로 답하고 출처를 붙여 드려요.</p><span class="card-link">질문하러 가기 →</span></a>
+      <div class="home-card"><span class="eyebrow">이렇게 써요</span><ol class="steps"><li><strong>찾기</strong> 전공·자격증으로 연결된 특기 찾기</li><li><strong>살펴보기</strong> 모집구분, 접수기간, 조건 원문 확인</li><li><strong>비교하기</strong> 최대 3개를 담아 나란히 비교</li></ol></div>
+    </section>${caution()}`;
+}
+function compareAside() {
+  const items = compared.map(id => positions.find(p => p.id === id)).filter(Boolean);
+  return `<h2>비교함 <span>${items.length} / ${COMPARE_LIMIT}</span></h2>${items.length ? `<ul>${items.map(p => `<li><span><strong>${escape(p.특기명)}</strong><small>${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</small></span>${compareButton(p).replace('비교에서 빼기</button>', '<span aria-hidden="true">×</span></button>').replace('class="button secondary compare-toggle"', 'class="aside-remove compare-toggle"')}</li>`).join('')}</ul>` : '<p class="hint">후보 카드의 ‘비교에 담기’를 누르면 여기에 모여요. 최대 3개까지 담을 수 있어요.</p>'}<a class="button ${items.length >= 2 ? 'primary' : 'secondary'}" href="#/compare">${items.length >= 2 ? `${items.length}개 비교하기` : '비교함 열기'}</a>`;
 }
 function candidateCard({ position: p, links, aiLabel }) {
   return `<article class="candidate panel ${p.specialty ? '' : 'unjoined-card'}">
@@ -128,8 +148,8 @@ function renderCandidates() {
   ensureQuery(); ensureAI();
   const results = ai?.status === 'ready' && ai.key === aiKey() ? blendSimilarity(queryState.results, ai.scores) : queryState.results;
   const visible = filterCandidates(results, conditions);
-  const header = `<section class="page-heading"><h1>특기 후보 <span class="heading-count">${queryState.status === 'ready' ? `${visible.length}개` : ''}</span></h1><p>${conditions.selected.length ? '선택한 전공·자격 중 하나 이상이 연결된 후보입니다.' : '선택한 군의 특기 목록입니다. 전공·자격을 고르면 관련 후보를 찾을 수 있습니다.'}</p></section>
-    <div class="filter-summary"><div class="tags"><span class="tag">${escape(conditions.branch)}</span>${conditions.selected.map(s => `<span class="tag">${escape(s.name)} (${escape(s.type)})</span>`).join('')}</div><a class="button secondary" href="#/">조건 수정</a></div>${caution()}`;
+  const header = `<section class="page-heading compact"><h1>특기 후보 <span class="heading-count">${queryState.status === 'ready' ? `${visible.length}개` : ''}</span></h1><p>${conditions.selected.length ? '고른 전공·자격 중 하나 이상과 연결된 특기예요.' : '선택한 군의 특기 전체예요. 전공·자격을 고르면 관련 후보만 볼 수 있어요.'}</p></section>
+    <section class="condition-bar" aria-label="현재 조건"><dl><div><dt>군</dt><dd>${escape(conditions.branch)}</dd></div><div><dt>전공·자격·면허</dt><dd>${conditions.selected.length ? conditions.selected.map(s => escape(s.name)).join(', ') : '선택 안 함'}</dd></div><div><dt>모집구분</dt><dd>${escape(conditions.recruitment || '전체')}</dd></div></dl><a class="button primary" href="#/">조건 수정하기</a></section>`;
   if (queryState.status === 'loading') return header + '<p class="loading" role="status">선택한 이름의 연결 자료를 불러오고 있습니다.</p>';
   if (queryState.status === 'failed') return header + `<section class="empty panel" role="alert"><h2>연결 자료를 불러오지 못했습니다</h2><p>다시 시도해 주세요. 조회 실패로 지원 가능 여부를 판단할 수 없습니다.</p><button class="button primary" data-query-retry>다시 불러오기</button></section>`;
   if (!results.length) return header + `<section class="empty panel"><h2>확인된 연결 결과가 없습니다</h2><p>${FALLBACK.empty}</p>${official(URLS.search, '병무청 지원가능분야 검색')}<a class="button primary" href="#/">조건 수정</a></section>`;
@@ -143,30 +163,30 @@ function renderCandidates() {
     <p class="sort-note">모집 조건 정보가 있는 후보 → 직접 관련 → 간접 관련 → 연결 이름이 많은 순서입니다. 지원 우선순위나 공식 배점이 아닙니다.</p></section>`;
   if (!visible.length) return header + filters + `<section class="empty panel"><h2>이 필터에 해당하는 후보가 없습니다</h2><p>선택한 모집구분이나 조건 정보 필터를 바꾸면 다른 후보를 볼 수 있습니다.</p><button class="button secondary" data-clear-filters>목록 필터 초기화</button></section>`;
   const joined = visible.filter(r => r.position.specialty), unjoined = visible.filter(r => !r.position.specialty);
-  return header + filters + aiStatus() + `${joined.length ? `<div class="candidate-grid">${joined.map(candidateCard).join('')}</div>` : ''}
-    ${unjoined.length ? `<details class="unjoined-group" ${unjoinedOpen ? 'open' : ''}><summary>모집 조건 정보와 연결되지 않은 후보 ${unjoined.length}개 보기</summary><p class="hint">전공·자격 연결만 확인된 후보입니다. 지원 불가라는 뜻은 아닙니다.</p><div class="candidate-grid">${unjoined.map(candidateCard).join('')}</div></details>` : ''}`;
+  return header + `<div class="results-layout"><div class="results-main">` + filters + aiStatus() + `${joined.length ? `<div class="candidate-grid">${joined.map(candidateCard).join('')}</div>` : ''}
+    ${unjoined.length ? `<details class="unjoined-group" ${unjoinedOpen ? 'open' : ''}><summary>모집 조건 정보와 연결되지 않은 후보 ${unjoined.length}개 보기</summary><p class="hint">전공·자격 연결만 확인된 후보입니다. 지원 불가라는 뜻은 아닙니다.</p><div class="candidate-grid">${unjoined.map(candidateCard).join('')}</div></details>` : ''}</div><aside id="compare-aside" class="compare-aside" aria-label="비교함 미리보기">${compareAside()}</aside></div>${caution()}`;
 }
 function renderDetail(id) {
   const p = positions.find(p => p.id === id);
   if (!p) return notFound();
-  return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>${caution()}
+  return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>
     <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>선택한 전공·자격과의 관계</h2>${evidence(evidenceById.get(p.id), manifest.meta, p.군)}</section>
     <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">자료 원문 월</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
     <section class="panel detail-panel full-width"><h2>모집 조건 원문</h2>${rawConditions(p, d1.meta)}</section>
-    <section class="panel detail-panel full-width"><h2>업무 설명</h2><p>${FALLBACK.work}</p>${official(URLS.mma, '병무청 홈페이지 · 군별 모집안내에서 특기명 확인')}</section></div>`;
+    <section class="panel detail-panel full-width"><h2>업무 설명</h2><p>${FALLBACK.work}</p>${official(URLS.mma, '병무청 홈페이지 · 군별 모집안내에서 특기명 확인')}</section></div>${caution()}`;
 }
 function renderCompare() {
   const selected = compared.map(id => positions.find(p => p.id === id));
   const detailHref = p => `#/position/${encodeURIComponent(p.id)}`;
-  return `<section class="page-heading"><h1>내 비교함 <span class="heading-count">${selected.length} / ${COMPARE_LIMIT}</span></h1><p>모집 조건과 일정을 나란히 비교해 보세요. 항목별 출처와 전체 원문은 상세 보기에서 확인할 수 있습니다.</p></section>${caution()}${selected.length
+  return `<section class="page-heading"><h1>내 비교함 <span class="heading-count">${selected.length} / ${COMPARE_LIMIT}</span></h1><p>모집 조건과 일정을 나란히 비교해 보세요. 항목별 출처와 전체 원문은 상세 보기에서 확인할 수 있습니다.</p></section>${selected.length
     ? `<p class="hint">${FALLBACK.compare} 코드와 단위는 확인이 필요합니다. 새로고침 후에는 전공·자격을 다시 선택해 연결 근거를 확인해 주세요.</p>${compareTable(selected, {
       meta: d1.meta,
       links: p => evidenceSummary(evidenceById.get(p.id)),
       title: p => `<a class="table-title" href="${detailHref(p)}">${escape(p.특기명)}</a>`,
       actions: p => `<div class="compare-actions">${compareButton(p)}<a href="${detailHref(p)}">상세 보기</a>${sourceFootnote()}</div>`,
-    })}` : '<section class="empty panel"><h2>아직 담은 후보가 없습니다</h2><a class="button primary" href="#/candidates">후보 살펴보기</a></section>'}`;
+    })}` : '<section class="empty panel"><h2>아직 담은 후보가 없습니다</h2><p>후보 목록에서 ‘비교에 담기’를 눌러 최대 3개까지 담아 보세요.</p><a class="button primary" href="#/candidates">후보 살펴보기</a></section>'}${caution()}`;
 }
-function notFound() { return '<section class="empty panel"><h1>페이지를 찾을 수 없습니다</h1><a href="#/">조건 입력으로 돌아가기</a></section>'; }
+function notFound() { return '<section class="empty panel"><h1>페이지를 찾을 수 없습니다</h1><a href="#/">특기 찾기로 돌아가기</a></section>'; }
 function isHome() { return !location.hash || location.hash === '#/' || location.hash === '#main'; }
 function render(focus = true) {
   const previous = document.activeElement;
@@ -253,7 +273,7 @@ main.addEventListener('toggle', event => {
   if (event.target.matches('.unjoined-group')) unjoinedOpen = event.target.open;
 }, true);
 main.addEventListener('submit', event => { if (event.target.id === 'conditions-form') { event.preventDefault(); location.hash = '/candidates'; } });
-main.addEventListener('reset', event => { event.preventDefault(); conditions = emptyConditions(); changedConditions(); render(false); document.querySelector('#branch')?.focus(); });
+main.addEventListener('reset', event => { event.preventDefault(); conditions = emptyConditions(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
 main.addEventListener('click', event => {
   if (event.target.closest('[data-source-link]')) {
     event.preventDefault();
@@ -282,7 +302,7 @@ main.addEventListener('click', event => {
     if (result.status === 'full') return announce('비교함에는 최대 3개까지 담을 수 있습니다.');
     if (result.status === 'invalid') return;
     compared = result.ids; saveCompare();
-    if (location.hash === '#/compare') render(false); else updateCompare();
+    if (location.hash === '#/compare') render(false); else { updateCompare(); const aside = document.querySelector('#compare-aside'); if (aside) aside.innerHTML = compareAside(); }
     announce(`비교함 ${compared.length}개 · ${result.status === 'added' ? '담았습니다.' : '뺐습니다.'}`);
   }
 });
