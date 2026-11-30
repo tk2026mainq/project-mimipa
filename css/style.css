@@ -419,3 +419,39 @@ main, .site-footer { position: relative; z-index: 1; }
 .advice-composer .button { justify-self: auto; min-height: 46px; }
 .advice-composer .hint { grid-column: 1 / -1; margin: 0 .5rem .1rem; font-size: .75rem; }
 .advice-chart { background: #f8f9fc; }
+
+/* 내 프로필: 장바구니형 담기 */
+.home-hero { margin-bottom: 1.5rem; }
+.profile-layout { display: grid; gap: 1.25rem; max-width: 1040px; margin: 0 auto; align-items: start; }
+.profile-layout .search-card { max-width: none; margin: 0; }
+.card-title { display: flex; align-items: center; gap: .55rem; font-size: 1rem; color: var(--navy); margin: 0 0 .7rem; }
+.card-title + .segmented { margin-bottom: 1.3rem; }
+.step-no { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--green); color: white; font-size: .8rem; }
+.suggestions li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.suggestions li::after { content: "+ 담기"; flex-shrink: 0; font-size: .8rem; font-weight: 700; color: var(--green); background: #eef2fd; border-radius: 2rem; padding: .15rem .6rem; }
+.profile-cart { background: white; border: 1px solid #e6eaf2; border-radius: 1.1rem; padding: 1.3rem; box-shadow: 0 2px 4px #1b2a4a0d, 0 12px 40px #1b2a4a1a; }
+.cart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.cart-head h2 { font-size: 1.15rem; color: var(--navy); display: flex; align-items: center; gap: .5rem; }
+.cart-count { display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 .4rem; border-radius: 2rem; background: var(--green); color: white; font-size: .85rem; }
+.cart-branch { font-size: .8rem; font-weight: 700; color: var(--navy); background: #f1f3f8; border-radius: .4rem; padding: .25rem .6rem; }
+.cart-group + .cart-group { margin-top: .8rem; }
+.cart-group h3 { font-size: .75rem; color: var(--muted); margin-bottom: .35rem; }
+.cart-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.cart-group li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; background: #f6f8fc; border: 1px solid #e6eaf2; border-radius: .6rem; padding: .35rem .3rem .35rem .8rem; font-size: .92rem; font-weight: 600; color: var(--navy); animation: cart-in .25s ease-out; }
+@keyframes cart-in { from { transform: translateY(-4px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cart-group li { animation: none; } }
+.cart-remove { width: 36px; height: 36px; border: 0; border-radius: .45rem; background: transparent; color: var(--muted); font-size: 1.1rem; flex-shrink: 0; }
+.cart-remove:hover { background: #e8edfb; color: var(--navy); }
+.cart-empty { display: grid; justify-items: center; text-align: center; gap: .5rem; padding: 1.4rem .8rem; border: 2px dashed #d5dcea; border-radius: .8rem; color: var(--muted); font-size: .9rem; }
+.cart-empty span { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: #eef2fd; color: var(--green); font-size: 1.3rem; font-weight: 700; }
+.cart-saved { font-size: .78rem; color: var(--muted); margin: .9rem 0 .7rem; }
+.cart-submit { width: 100%; }
+.cart-links { display: flex; justify-content: space-between; align-items: center; margin-top: .6rem; font-size: .85rem; }
+.cart-links a { font-weight: 700; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.text-link { border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .2em; font-size: .85rem; min-height: 44px; }
+.count[hidden] { display: none; }
+@media (min-width: 900px) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+  .profile-cart { position: sticky; top: 5.5rem; }
+  .home-cards { max-width: 1040px; }
+}

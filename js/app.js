@@ -9,8 +9,29 @@ const main = document.querySelector('#main');
 const store = createDataStore();
 const aiClient = createSimilarityClient();
 const storageKey = 'mimipa.compare.v2';
+const profileKey = 'mimipa.profile.v1';
 const emptyConditions = () => ({ branch: '육군', selected: [], recruitment: '', joinedOnly: false, type: '전공', workText: '', aiEnabled: false });
 let conditions = emptyConditions();
+let profileSavedAt = '';
+// 프로필(관심 군 + 담은 전공·자격·면허)만 이 브라우저에 저장한다. 자유 입력 문장은 저장하지 않는다.
+function readProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(profileKey) || 'null');
+    if (!saved || !BRANCHES.includes(saved.branch) || !Array.isArray(saved.selected)) return;
+    conditions.branch = saved.branch;
+    conditions.selected = saved.selected.filter(s => s && typeof s.name === 'string' && typeof s.type === 'string').slice(0, 30);
+    profileSavedAt = typeof saved.savedAt === 'string' ? saved.savedAt : '';
+  } catch { /* 저장소를 못 쓰면 빈 프로필로 시작 */ }
+}
+function saveProfile() {
+  profileSavedAt = new Date().toISOString();
+  try { localStorage.setItem(profileKey, JSON.stringify({ branch: conditions.branch, selected: conditions.selected, savedAt: profileSavedAt })); }
+  catch { storageWarning(); }
+  updateProfileCount();
+}
+function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /* ignore */ } profileSavedAt = ''; updateProfileCount(); }
+function updateProfileCount() { const node = document.querySelector('#profile-count'); if (node) { node.textContent = conditions.selected.length; node.hidden = !conditions.selected.length; } }
+export const currentProfile = () => ({ branch: conditions.branch, selected: [...conditions.selected] });
 let d1, manifest, report, positions = [], compared = [], namesState, queryState, ai, advice;
 let suggestions = [], activeSuggestion = -1, unjoinedOpen = false;
 const evidenceById = new Map();
@@ -99,34 +120,47 @@ function aiStatus() {
 function segmented(name, values, current, label) {
   return `<fieldset class="segmented"><legend class="sr-only">${escape(label)}</legend>${values.map(v => `<label><input type="radio" name="${name}" value="${escape(v)}" ${v === current ? 'checked' : ''}><span>${escape(v)}</span></label>`).join('')}</fieldset>`;
 }
+function profileCart() {
+  const groups = ['전공', '자격', '면허'].map(type => [type, conditions.selected.map((s, i) => [s, i]).filter(([s]) => s.type === type)]).filter(([, items]) => items.length);
+  const saved = profileSavedAt ? `이 브라우저에 저장됨 · ${new Date(profileSavedAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '담으면 이 브라우저에 자동 저장돼요';
+  return `<div class="cart-head"><h2>내 프로필 <span class="cart-count">${conditions.selected.length}</span></h2><span class="cart-branch">${escape(conditions.branch)}</span></div>
+    ${groups.length ? groups.map(([type, items]) => `<section class="cart-group"><h3>${escape(type)}</h3><ul>${items.map(([s, i]) => `<li><span>${escape(s.name)}</span><button type="button" class="cart-remove" data-remove-name="${i}" aria-label="${escape(s.name)} 빼기">×</button></li>`).join('')}</ul></section>`).join('')
+      : '<div class="cart-empty"><span aria-hidden="true">＋</span><p>왼쪽에서 전공·자격증·면허를 검색해 <strong>담아</strong> 보세요. 여러 개 담을수록 더 많은 특기를 찾을 수 있어요.</p></div>'}
+    <p class="cart-saved" role="status">${saved}</p>
+    <button class="button primary large cart-submit" type="submit" form="conditions-form">${conditions.selected.length ? `이 프로필로 특기 찾기` : `${escape(conditions.branch)} 특기 전체 보기`}</button>
+    ${conditions.selected.length ? '<div class="cart-links"><a href="#/advice" data-profile-advice>AI 맞춤 조언 받기 →</a><button type="reset" form="conditions-form" class="text-link">프로필 비우기</button></div>' : ''}`;
+}
 function renderHome() {
   ensureNames();
   const recruitments = [...new Set(d1.specialties.filter(s => s.군 === conditions.branch).map(s => s.모집구분))].sort();
   const nameReady = namesState?.status === 'ready';
   const order = ['전공', '자격', '면허'];
   const types = Object.keys(manifest.branches[conditions.branch].nameFiles).sort((a, b) => (order.indexOf(a) + 9) % 9 - (order.indexOf(b) + 9) % 9);
-  const typeWord = { 전공: '전공 이름', 자격: '자격증 이름', 면허: '면허 이름' }[conditions.type] || '이름';
-  return `<section class="home-hero"><span class="eyebrow">병무청 공공데이터 기반</span><h1>내 전공·자격증과<br>연결된 군 특기 찾기</h1>
-    <p class="hero-description">병무청 자료에서 내 전공·자격증과 연결된 특기를 찾고, 모집 조건과 일정을 비교해 보세요.</p></section>
+  const typeWord = { 전공: '전공', 자격: '자격증', 면허: '면허' }[conditions.type] || '이름';
+  return `<section class="home-hero"><span class="eyebrow">병무청 공공데이터 기반</span><h1>내 프로필을 담으면<br>연결된 군 특기를 찾아 드려요</h1>
+    <p class="hero-description">전공·자격증·면허를 장바구니처럼 담아 두세요. 프로필은 이 브라우저에 저장되고, 언제든 특기 찾기와 AI 맞춤 조언에 쓸 수 있어요.</p></section>
+    <div class="profile-layout">
     <form id="conditions-form" class="search-card">
-      <div class="search-row"><span class="search-label" id="branch-label">어느 군?</span>${segmented('branch', BRANCHES, conditions.branch, '군')}</div>
-      <div class="search-row"><span class="search-label">무엇으로 찾을까요?</span>${segmented('type', types, conditions.type, '이름 종류')}</div>
+      <h2 class="card-title"><span class="step-no">1</span> 관심 군 고르기</h2>
+      ${segmented('branch', BRANCHES, conditions.branch, '관심 군')}
+      <h2 class="card-title"><span class="step-no">2</span> 전공·자격증·면허 담기</h2>
+      ${segmented('type', types, conditions.type, '이름 종류')}
       <div class="search-field">
         <label class="sr-only" for="name-search">${typeWord} 검색</label>
-        <input id="name-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="name-suggestions" aria-describedby="name-status" aria-expanded="false" autocomplete="off" ${nameReady ? '' : 'disabled'} placeholder="${nameReady ? `예: ${conditions.type === '전공' ? '컴퓨터공학' : conditions.type === '자격' ? '정보처리기사' : '운전면허'}` : '이름 목록을 불러오는 중…'}">
+        <input id="name-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="name-suggestions" aria-describedby="name-status" aria-expanded="false" autocomplete="off" ${nameReady ? '' : 'disabled'} placeholder="${nameReady ? `${typeWord} 검색 · 예: ${conditions.type === '전공' ? '컴퓨터공학' : conditions.type === '자격' ? '정보처리기사' : '운전면허'}` : '이름 목록을 불러오는 중…'}">
         <ul id="name-suggestions" class="suggestions" role="listbox" aria-label="공식 이름 검색 결과" hidden></ul>
       </div>
-      <p id="name-status" class="hint" role="status">${nameReady ? '목록에서 공식 이름을 골라 주세요. 여러 개 고를 수 있어요.' : namesState?.status === 'failed' ? '이름 목록을 불러오지 못했습니다.' : '이름 목록을 불러오고 있습니다.'}</p>${namesState?.status === 'failed' ? '<button type="button" class="button secondary" data-names-retry>이름 목록 재시도</button>' : ''}
-      <div class="selected-names" aria-label="선택한 이름">${conditions.selected.map((s, i) => `<button type="button" class="chip selected-chip" data-remove-name="${i}" aria-label="${escape(s.name)} (${escape(s.type)}) 선택 해제">${escape(s.name)} <small>${escape(s.type)}</small> <span aria-hidden="true">×</span></button>`).join('')}</div>
+      <p id="name-status" class="hint" role="status">${nameReady ? '검색한 뒤 목록에서 골라 프로필에 담으세요.' : namesState?.status === 'failed' ? '이름 목록을 불러오지 못했습니다.' : '이름 목록을 불러오고 있습니다.'}</p>${namesState?.status === 'failed' ? '<button type="button" class="button secondary" data-names-retry>이름 목록 재시도</button>' : ''}
       <details class="more-options" ${conditions.recruitment || conditions.aiEnabled || conditions.workText ? 'open' : ''}><summary>세부 조건</summary>
         <label class="field-title" for="recruitment">모집구분</label><select id="recruitment" name="recruitment"><option value="">전체</option>${recruitments.map(r => `<option ${r === conditions.recruitment ? 'selected' : ''}>${escape(r)}</option>`).join('')}</select><p class="hint">구분을 고르면 모집 조건 정보가 있는 해당 구분의 후보만 보여 드려요.</p>
-        <div class="experiment"><label class="choice"><input type="checkbox" name="aiEnabled" ${conditions.aiEnabled ? 'checked' : ''}>실험 기능 · AI 명칭 유사도로 정렬</label><label class="sr-only" for="work-text">하고 싶은 일</label><textarea id="work-text" name="workText" maxlength="500" placeholder="하고 싶은 일을 적으면 이름이 비슷한 후보를 앞으로 정렬해요 (선택)">${escape(conditions.workText)}</textarea><p class="hint">특기명·모집구분·선택한 이름만 비교해 순서를 보조해요. 문장은 브라우저 안에서만 처리하며, 개인정보는 적지 마세요.</p></div>
+        <div class="experiment"><label class="choice"><input type="checkbox" name="aiEnabled" ${conditions.aiEnabled ? 'checked' : ''}>실험 기능 · AI 명칭 유사도로 정렬</label><label class="sr-only" for="work-text">하고 싶은 일</label><textarea id="work-text" name="workText" maxlength="500" placeholder="하고 싶은 일을 적으면 이름이 비슷한 후보를 앞으로 정렬해요 (선택, 저장하지 않음)">${escape(conditions.workText)}</textarea><p class="hint">특기명·모집구분·선택한 이름만 비교해 순서를 보조해요. 문장은 브라우저 안에서만 처리하며, 개인정보는 적지 마세요.</p></div>
       </details>
-      <div class="search-actions"><button type="reset" class="button text-button">초기화</button><button class="button primary large" type="submit">${conditions.selected.length ? `특기 찾기 (${conditions.selected.length})` : `${escape(conditions.branch)} 특기 전체 보기`}</button></div>
     </form>
+    <aside class="profile-cart" aria-label="내 프로필">${profileCart()}</aside>
+    </div>
     <section class="home-cards">
-      <a class="home-card advice-card" href="#/advice"><span class="eyebrow">AI 조언</span><h2>궁금한 걸 물어보세요</h2><p>“정보보호병 면접 있어?”처럼 물으면 병무청 자료로 답하고 출처를 붙여 드려요.</p><span class="card-link">질문하러 가기 →</span></a>
-      <div class="home-card"><span class="eyebrow">이렇게 써요</span><ol class="steps"><li><strong>찾기</strong> 전공·자격증으로 연결된 특기 찾기</li><li><strong>살펴보기</strong> 모집구분, 접수기간, 조건 원문 확인</li><li><strong>비교하기</strong> 최대 3개를 담아 나란히 비교</li></ol></div>
+      <a class="home-card advice-card" href="#/advice"><span class="eyebrow">AI 조언</span><h2>궁금한 걸 물어보세요</h2><p>“정보보호병 면접 있어?”처럼 물으면 병무청 자료로 답하고, 내 프로필에 맞춘 조언도 함께 드려요.</p><span class="card-link">질문하러 가기 →</span></a>
+      <div class="home-card"><span class="eyebrow">이렇게 써요</span><ol class="steps"><li><strong>담기</strong> 전공·자격증·면허를 프로필에 담기</li><li><strong>찾기</strong> 연결된 특기와 모집 조건·일정 확인</li><li><strong>비교·상담</strong> 3개까지 비교하고 AI 맞춤 조언 받기</li></ol></div>
     </section>${caution()}`;
 }
 function compareAside() {
@@ -240,7 +274,8 @@ function addName(index) {
   if (!name || !namesState?.names.includes(name)) return;
   const selection = { name, type: conditions.type };
   if (!conditions.selected.some(s => selectionKey(s) === selectionKey(selection))) conditions.selected.push(selection);
-  changedConditions(); render(false); document.querySelector('#name-search').focus();
+  changedConditions(); saveProfile(); render(false); document.querySelector('#name-search').focus();
+  announce(`${name}을(를) 프로필에 담았어요. 지금 ${conditions.selected.length}개예요.`);
 }
 main.addEventListener('input', event => {
   if (event.target.id === 'name-search') updateSuggestions();
@@ -263,7 +298,7 @@ main.addEventListener('keydown', event => {
 main.addEventListener('change', event => {
   const { name, value, checked } = event.target;
   if (name === 'branch' && BRANCHES.includes(value)) {
-    conditions.branch = value; conditions.selected = []; conditions.recruitment = ''; conditions.joinedOnly = false; changedConditions(); render(false);
+    conditions.branch = value; conditions.recruitment = ''; conditions.joinedOnly = false; changedConditions(); saveProfile(); render(false);
   } else if (name === 'type') { conditions.type = value; render(false); }
   else if (name === 'recruitment') { conditions.recruitment = value; }
   else if (name === 'joinedOnly') { conditions.joinedOnly = checked; render(false); announce(document.querySelector('#result-count').textContent); }
@@ -273,7 +308,7 @@ main.addEventListener('toggle', event => {
   if (event.target.matches('.unjoined-group')) unjoinedOpen = event.target.open;
 }, true);
 main.addEventListener('submit', event => { if (event.target.id === 'conditions-form') { event.preventDefault(); location.hash = '/candidates'; } });
-main.addEventListener('reset', event => { event.preventDefault(); conditions = emptyConditions(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
+main.addEventListener('reset', event => { event.preventDefault(); if (conditions.selected.length && !confirm('담아 둔 프로필을 모두 비울까요? 이 브라우저에 저장된 프로필도 지워져요.')) return; conditions = emptyConditions(); clearProfile(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
 main.addEventListener('click', event => {
   if (event.target.closest('[data-source-link]')) {
     event.preventDefault();
@@ -291,7 +326,7 @@ main.addEventListener('click', event => {
     return;
   }
   const add = event.target.closest('[data-add-name]'); if (add) addName(Number(add.dataset.addName));
-  const remove = event.target.closest('[data-remove-name]'); if (remove) { conditions.selected.splice(Number(remove.dataset.removeName), 1); changedConditions(); render(false); document.querySelector('#name-search')?.focus(); }
+  const remove = event.target.closest('[data-remove-name]'); if (remove) { conditions.selected.splice(Number(remove.dataset.removeName), 1); changedConditions(); saveProfile(); render(false); document.querySelector('#name-search')?.focus(); }
   if (event.target.closest('[data-names-retry]')) { namesState = undefined; render(false); }
   if (event.target.closest('[data-query-retry]')) { queryState = undefined; render(false); }
   if (event.target.closest('[data-ai-stop]')) { clearAI(); ai = { key: aiKey(), status: 'skipped' }; render(false); }
@@ -314,6 +349,7 @@ async function start() {
     if (d1.meta.complete !== true || manifest.meta.complete !== true || manifest.version !== 2) throw new Error('완성 사본 필요');
     positions = createCatalog(d1, manifest, report);
     advice = createAdviceScreen({ d1, manifest, store, positions }, adviceCatalog(d1, positions), aiClient);
+    readProfile(); updateProfileCount();
     compared = readCompare();
     render(false);
     window.addEventListener('hashchange', () => render());
