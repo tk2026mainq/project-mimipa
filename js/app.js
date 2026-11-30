@@ -29,8 +29,9 @@ function saveProfile() {
   try { localStorage.setItem(profileKey, JSON.stringify({ branch: conditions.branch, selected: conditions.selected, savedAt: profileSavedAt })); }
   catch { storageWarning(); }
   updateProfileCount();
+  mascot?.setBranch(conditions.branch, true);
 }
-function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /* ignore */ } profileSavedAt = ''; updateProfileCount(); }
+function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /* ignore */ } profileSavedAt = ''; updateProfileCount(); mascot?.setBranch('육군'); }
 function updateProfileCount() { const node = document.querySelector('#profile-count'); if (node) { node.textContent = conditions.selected.length; node.hidden = !conditions.selected.length; } }
 export const currentProfile = () => ({ branch: conditions.branch, selected: [...conditions.selected] });
 let d1, manifest, report, positions = [], compared = [], namesState, queryState, ai, advice;
@@ -460,6 +461,8 @@ drawer.addEventListener('click', event => {
     else if (!conditions.selected.some(s => selectionKey(s) === selectionKey(offer.value))) conditions.selected.push({ ...offer.value });
     changedConditions(); saveProfile();
     if (isHome() || isProfile()) render(false);
+    const cta = drawer.querySelector('[data-profile-advice]');
+    if (cta) cta.textContent = `내 프로필(${conditions.selected.length}개)로 맞춤 조언 받기`;
     item.innerHTML = `<span>✓ ${offer.kind === 'branch' ? `관심 군을 ${escape(offer.value)}으로 바꿨어요.` : `${escape(offer.value.name)}을(를) 프로필에 담았어요.`}</span>`;
     announce(offer.kind === 'branch' ? `관심 군을 ${offer.value}으로 바꿨어요.` : `${offer.value.name}을(를) 프로필에 담았어요.`);
   } else item?.remove();
@@ -477,6 +480,7 @@ async function start() {
     readProfile(); updateProfileCount();
     compared = readCompare();
     mascot = createMascot({ onOpen: () => (drawer.hidden ? openDrawer() : closeDrawer()) });
+    mascot.setBranch(conditions.branch);
     render(false); routeTip();
     window.addEventListener('hashchange', () => { render(); routeTip(); });
     window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) { compared = readCompare(); if (location.hash === '#/compare') render(false); else updateCompare(); } });

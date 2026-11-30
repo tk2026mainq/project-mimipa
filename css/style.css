@@ -313,7 +313,7 @@ nav a.nav-ai::before { content: ""; width: .45rem; height: .45rem; border-radius
 .eyebrow { color: var(--green); letter-spacing: .01em; }
 
 /* 위장무늬 띠: 연한 회색 덩어리를 겹친 SVG. 시안의 카모 배경을 은은하게 옮김 */
-.camo { background-color: #eef1f5; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='280' viewBox='0 0 240 160'%3E%3Cg fill-opacity='.38'%3E%3Cpath fill='%23e2e7ee' d='M10 20c20-15 50-10 60 5s-5 35-30 35S-10 35 10 20z'/%3E%3Cpath fill='%23d9dfe8' d='M120 10c25-8 55 5 50 25s-40 25-60 15-15-32 10-40z'/%3E%3Cpath fill='%23e5e9f0' d='M180 80c20-10 55 0 55 20s-30 35-55 25-20-35 0-45z'/%3E%3Cpath fill='%23dbe1ea' d='M40 95c25-10 60 5 55 30s-45 30-65 15-15-35 10-45z'/%3E%3Cpath fill='%23e8ebf1' d='M110 70c15-8 35 0 32 15s-25 18-37 10-10-18 5-25z'/%3E%3C/g%3E%3C/svg%3E"); }
+.camo { background-color: #eef1f5; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240' viewBox='0 0 360 240'%3E%3Cpath fill='%23e4e8ef' d='M-10 30c30-25 70-20 95 0s20 50-15 60-60 15-80-10-30-30 0-50z'/%3E%3Cpath fill='%23dde2ea' d='M120 -10c40 5 70 25 60 55s-50 30-75 15-35-30-25-50 15-25 40-20z'/%3E%3Cpath fill='%23e7eaf0' d='M230 40c35-20 90-10 110 20s-10 60-55 55-75-10-80-35 5-30 25-40z'/%3E%3Cpath fill='%23dfe4ec' d='M60 130c30-15 80-5 90 25s-25 55-70 50-60-25-55-45 10-22 35-30z'/%3E%3Cpath fill='%23e5e9f0' d='M200 150c25-20 70-15 85 10s0 50-35 55-65-5-70-30 0-25 20-35z'/%3E%3Cpath fill='%23dce1e9' d='M300 170c20-10 60-5 70 20s-20 45-50 40-40-20-40-35 5-18 20-25z'/%3E%3Cpath fill='%23e2e6ee' d='M150 90c15-10 40-8 45 8s-10 28-28 26-30-10-30-20 3-9 13-14z'/%3E%3C/svg%3E"); background-size: 360px 240px; }
 
 main { position: relative; }
 
@@ -552,3 +552,44 @@ main, .site-footer { position: relative; z-index: 1; }
 .autofill li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; font-size: .88rem; }
 .autofill-actions { display: flex; gap: .3rem; }
 .autofill-actions .button { min-height: 36px; padding: .3rem .75rem; font-size: .82rem; }
+
+/* 군별 아바타 (대화창 머리·답변 옆) */
+body .drawer-avatar, body .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%234b6b3c' d='M13 26c1-10 9-16 19-16s18 6 19 16z'/%3E%3Cpath fill='%233a5530' d='M30 25h26a3 3 0 0 1 0 6H30z'/%3E%3Ccircle fill='%23f2c14e' cx='25' cy='18' r='3'/%3E%3C/g%3E%3C/svg%3E"); }
+body[data-branch="navy"] .drawer-avatar, body[data-branch="navy"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%23ffffff' stroke='%23c9d3e6' stroke-width='1' d='M15 24c0-11 7-16 17-16s17 5 17 16z'/%3E%3Crect fill='%231b2a4a' x='12' y='21' width='40' height='5.5' rx='2.75'/%3E%3Ccircle fill='%23f2c14e' cx='32' cy='15' r='2.4'/%3E%3Cpath fill='%231b2a4a' d='M22 50l10 6.5 10-6.5-3.5-1.6-6.5 3.6-6.5-3.6z'/%3E%3C/g%3E%3C/svg%3E"); }
+body[data-branch="air"] .drawer-avatar, body[data-branch="air"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%235b9bd5' d='M14 25l7-12h24l6 12z'/%3E%3Cpath fill='none' stroke='%2300000033' stroke-width='1.2' d='M21 13l6 12'/%3E%3Cpath fill='%23f2c14e' d='M26 19c2-2 4-2 6 0 2-2 4-2 6 0-2 1-4 1-6 0-2 1-4 1-6 0z'/%3E%3C/g%3E%3C/svg%3E"); }
+body[data-branch="marine"] .drawer-avatar, body[data-branch="marine"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%236b7a45' d='M14 26l2-14h32l2 14z'/%3E%3Cpath fill='none' stroke='%2300000033' stroke-width='1.2' d='M16 19h32M24 12v13M40 12v13'/%3E%3Ccircle fill='%23d32f2f' cx='32' cy='18' r='3.4'/%3E%3Cpath fill='%23ffd54f' d='M32 15.6l.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z'/%3E%3C/g%3E%3C/svg%3E"); }
+.drawer-avatar { background-repeat: no-repeat; background-position: center; background-size: contain; }
+.advice-avatar { background-color: #eef2fd; background-repeat: no-repeat; background-position: center; background-size: 85%; }
+
+/* 군별 미미 모자 */
+.mimi [data-hat] { display: none; }
+.mimi[data-branch="army"] [data-hat="army"], .mimi[data-branch="navy"] [data-hat="navy"], .mimi[data-branch="air"] [data-hat="air"], .mimi[data-branch="marine"] [data-hat="marine"] { display: inline; }
+.hat-army { fill: #4b6b3c; } .hat-army-brim { fill: #3a5530; } .badge-gold { fill: #f2c14e; }
+.hat-navy { fill: #fff; stroke: #c9d3e6; stroke-width: 1; } .hat-navy-band { fill: #1b2a4a; } .scarf-navy { fill: #1b2a4a; }
+.hat-air { fill: #5b9bd5; } .hat-air-fold { fill: none; stroke: #00000033; stroke-width: 1.2; } .badge-wing { fill: #f2c14e; }
+.hat-marine { fill: #6b7a45; } .hat-marine-line { fill: none; stroke: #00000033; stroke-width: 1.2; } .badge-red { fill: #d32f2f; } .badge-red-star { fill: #ffd54f; }
+.mimi.changing .mimi-body-g { animation: mimi-spin .6s ease-in-out; }
+@keyframes mimi-spin { 50% { transform: translateY(-10px) rotate(8deg) scale(1.05); } }
+/* 대화창 머리 색도 군에 맞춰 살짝 바뀐다 */
+.drawer-head { transition: background .3s; }
+body[data-branch="navy"] .drawer-head { background: #14305e; }
+body[data-branch="air"] .drawer-head { background: #1f4f86; }
+body[data-branch="marine"] .drawer-head { background: #3b2a2a; }
+
+/* 대화창 다듬기 */
+.drawer-body { padding: 1rem 1rem 0; overscroll-behavior: contain; }
+.drawer-body .advice { display: flex; flex-direction: column; min-height: 100%; }
+.drawer-body .advice-composer { margin-top: auto; bottom: 0; border-radius: 1rem 1rem 0 0; margin-inline: -1rem; padding: .7rem .9rem .6rem; box-shadow: 0 -6px 20px #1b2a4a14; border-width: 1px 0 0; }
+.drawer-body .advice-thread > li { scroll-margin-bottom: 9rem; }
+.drawer-body .advice-welcome { margin-bottom: .2rem; }
+.drawer-body .advice-bubble .advice-chips { gap: .35rem; }
+.drawer-body .advice-bubble .chip { min-height: 38px; padding: .35rem .75rem; }
+.drawer-body .advice-answer { padding: 1rem; }
+.drawer-head strong { font-size: 1rem; }
+@media (max-width: 600px) {
+  .assistant-drawer { width: 100vw; border-left: 0; }
+  .mimi { width: 64px; height: 64px; } .mimi-button { width: 64px; height: 64px; }
+  .mimi-bubble { max-width: min(260px, 78vw); font-size: .85rem; }
+}
+.page-band { opacity: .5; }
+@media (max-width: 600px) { .profile-summary { flex-direction: column; align-items: stretch; } .profile-summary .button { width: 100%; } .condition-bar .button { width: 100%; } }
