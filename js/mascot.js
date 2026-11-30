@@ -10,6 +10,7 @@ export const HATS = {
   marine: `<g data-hat="marine"><path class="hat-marine" d="M14 26l2-14h32l2 14z"/><path class="hat-marine-line" d="M16 19h32M24 12v13M40 12v13"/><circle class="badge-red" cx="32" cy="18" r="3.4"/><path class="badge-red-star" d="M32 15.6l.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z"/></g>`,
 };
 export const BRANCH_KEY = { 육군: 'army', 해군: 'navy', 공군: 'air', 해병: 'marine' };
+export const mimiSvg = () => SVG;
 const SVG = `<svg viewBox="0 0 64 64" aria-hidden="true" class="mimi-svg">
   <ellipse class="mimi-shadow" cx="32" cy="60" rx="15" ry="3"/>
   <g class="mimi-body-g">

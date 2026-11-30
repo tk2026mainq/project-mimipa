@@ -334,7 +334,7 @@ export function createAdviceScreen(context, catalog, client) {
         <div class="advice-bubble"><p><strong>안녕하세요, 미미예요!</strong> 전공·자격으로 찾을 수 있는 특기, 면접 여부, 신체조건, 접수 일정 등을 물어보세요. 답은 병무청 자료에서 찾아 드려요.</p>
         ${context.profile().selected.length
           ? `<button type="button" class="button primary profile-advice-button" data-profile-advice>내 프로필(${context.profile().selected.length}개)로 맞춤 조언 받기</button>`
-          : '<p class="hint"><a href="#/">내 프로필에 전공·자격을 담으면</a> 맞춤 조언도 받을 수 있어요.</p>'}
+          : '<p class="hint"><a href="#/profile">내 프로필에 전공·자격을 담으면</a> 맞춤 조언도 받을 수 있어요.</p>'}
         <h2 class="sr-only">예시 질문</h2>
         <button type="button" class="chip filter-chip tour-chip" data-tour>🧭 이 화면 안내 받기</button>
         <div class="advice-chips">${examples.map((example, index) => `<button type="button" class="chip filter-chip" data-example="${index}">${escape(example)}</button>`).join('')}</div>

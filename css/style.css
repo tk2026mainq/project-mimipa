@@ -593,3 +593,22 @@ body[data-branch="marine"] .drawer-head { background: #3b2a2a; }
 }
 .page-band { opacity: .5; }
 @media (max-width: 600px) { .profile-summary { flex-direction: column; align-items: stretch; } .profile-summary .button { width: 100%; } .condition-bar .button { width: 100%; } }
+
+/* 시작 화면 */
+body.on-landing .mimi, body.on-landing .mimi-ring { display: none; }
+body.on-landing .page-band { height: 100vh; opacity: .45; }
+.landing { min-height: calc(100vh - 220px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1rem 0 2rem; }
+.landing-mimi { width: 168px; height: 168px; margin-bottom: .6rem; filter: drop-shadow(0 14px 22px #1b2a4a33); }
+.landing-mimi svg { width: 100%; height: 100%; overflow: visible; }
+.landing-mimi .mimi-body-g { animation: mimi-bob 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom center; }
+.landing-mimi .mimi-mouth { animation: mimi-talk .22s ease-in-out 8 alternate .6s; transform-box: fill-box; transform-origin: center; }
+.landing-mimi [data-hat] { display: none; }
+body:not([data-branch]) .landing-mimi [data-hat="army"], body[data-branch="army"] .landing-mimi [data-hat="army"], body[data-branch="navy"] .landing-mimi [data-hat="navy"], body[data-branch="air"] .landing-mimi [data-hat="air"], body[data-branch="marine"] .landing-mimi [data-hat="marine"] { display: inline; }
+.landing-hello { display: inline-block; background: white; border: 1px solid #dbe3fb; border-radius: 1rem; padding: .5rem 1rem; box-shadow: var(--shadow); font-size: .95rem; margin-bottom: 1.2rem; position: relative; }
+.landing-hello::before { content: ""; position: absolute; top: -7px; left: 50%; width: 12px; height: 12px; background: white; border-left: 1px solid #dbe3fb; border-top: 1px solid #dbe3fb; transform: translateX(-50%) rotate(45deg); }
+.landing h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); color: var(--navy); margin-bottom: 1rem; }
+.landing-sub { color: var(--muted); max-width: 34rem; font-size: 1.05rem; }
+.landing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; margin: 2rem 0 1rem; }
+.landing-actions .button { min-width: 13rem; }
+.landing-note { font-size: .82rem; color: var(--muted); max-width: 30rem; }
+@media (max-width: 560px) { .landing-actions { flex-direction: column; width: 100%; } .landing-actions .button { width: 100%; } .landing-mimi { width: 132px; height: 132px; } }
