@@ -180,7 +180,7 @@ function renderProfile() {
 function renderHome() {
   const recruitments = [...new Set(d1.specialties.filter(s => s.군 === conditions.branch).map(s => s.모집구분))].sort();
   const items = conditions.selected;
-  return `<section class="page-heading compact"><span class="eyebrow">특기 찾기</span><h1>내 프로필과 연결된 군 특기 찾기</h1><p>관심 군을 고르면 내 프로필의 전공·자격증·면허와 연결된 특기를 찾아 드려요.</p></section>
+  return `<section class="page-heading compact centered"><span class="eyebrow">특기 찾기</span><h1>내 프로필과 연결된 군 특기 찾기</h1><p>관심 군을 고르면 내 프로필의 전공·자격증·면허와 연결된 특기를 찾아 드려요.</p></section>
     <form id="conditions-form" class="search-card">
       <h2 class="card-title"><span class="step-no">1</span> 관심 군</h2>
       ${segmented('branch', BRANCHES, conditions.branch, '관심 군')}

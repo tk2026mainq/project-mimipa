@@ -15,10 +15,14 @@ const SVG = `<svg viewBox="0 0 64 64" aria-hidden="true" class="mimi-svg">
   <ellipse class="mimi-shadow" cx="32" cy="60" rx="15" ry="3"/>
   <g class="mimi-body-g">
     <rect class="mimi-body" x="11" y="20" width="42" height="36" rx="16"/>
-    <g class="mimi-eyes"><ellipse cx="25" cy="38" rx="3" ry="3.6"/><ellipse cx="39" cy="38" rx="3" ry="3.6"/></g>
+    <g class="mimi-eyes"><ellipse cx="25" cy="38" rx="3" ry="3.6"/><ellipse cx="39" cy="38" rx="3" ry="3.6"/><circle class="mimi-glint" cx="26" cy="36.6" r="1"/><circle class="mimi-glint" cx="40" cy="36.6" r="1"/></g>
+    <g class="mimi-eyes-happy"><path d="M22 39q3-4 6 0"/><path d="M36 39q3-4 6 0"/></g>
+    <g class="mimi-eyes-sleep"><path d="M22 38.5q3 2.5 6 0"/><path d="M36 38.5q3 2.5 6 0"/></g>
     <circle class="mimi-cheek" cx="20" cy="45" r="2.6"/><circle class="mimi-cheek" cx="44" cy="45" r="2.6"/>
     <path class="mimi-mouth" d="M28 46q4 3.5 8 0"/>
-    <rect class="mimi-foot" x="19" y="53" width="9" height="5" rx="2.5"/><rect class="mimi-foot" x="36" y="53" width="9" height="5" rx="2.5"/>
+    <ellipse class="mimi-mouth-o" cx="32" cy="47" rx="2.2" ry="2.6"/>
+    <rect class="mimi-foot mimi-foot-l" x="19" y="53" width="9" height="5" rx="2.5"/><rect class="mimi-foot mimi-foot-r" x="36" y="53" width="9" height="5" rx="2.5"/>
+    <text class="mimi-zzz" x="52" y="22">z</text>
     ${Object.values(HATS).join('')}
   </g>
 </svg>`;
@@ -34,6 +38,7 @@ export function createMascot({ onOpen }) {
   root.innerHTML = `<div class="mimi-bubble" role="status" aria-live="polite" hidden><p></p><div class="mimi-actions"></div><button type="button" class="mimi-bubble-close" aria-label="말풍선 닫기">×</button></div>
     <button type="button" class="mimi-button" aria-label="미미 도우미 대화창 열기" aria-expanded="false" aria-controls="assistant-drawer">${SVG}</button>`;
   document.body.append(root);
+  document.body.classList.add('has-mimi');
   const button = root.querySelector('.mimi-button');
   const bubble = root.querySelector('.mimi-bubble');
   const ring = document.createElement('div');
@@ -41,20 +46,25 @@ export function createMascot({ onOpen }) {
   ring.hidden = true;
   document.body.append(ring);
 
-  let bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
+  let typeTimer, bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
   let homeSpot = null; // 사용자가 끌어다 놓은 자리
   try { homeSpot = JSON.parse(sessionStorage.getItem('mimi.spot') || 'null'); } catch { /* ignore */ }
 
+  function land() { root.classList.add('landing'); setTimeout(() => root.classList.remove('landing'), 380); }
   function place(x, y, instant = false) {
+    const prev = pos;
     const maxX = innerWidth - SIZE - MARGIN, maxY = innerHeight - SIZE - MARGIN;
     pos = { x: Math.max(MARGIN, Math.min(maxX, x)), y: Math.max(MARGIN + 64, Math.min(maxY, y)) };
     root.classList.toggle('instant', instant || reduceMotion());
     root.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
     root.classList.toggle('bubble-left', pos.x > innerWidth / 2);
     root.classList.toggle('bubble-below', pos.y < 220);
-    root.classList.add('walking');
-    clearTimeout(place.timer);
-    place.timer = setTimeout(() => root.classList.remove('walking'), 900);
+    if (prev && !instant && Math.hypot(pos.x - prev.x, pos.y - prev.y) > 4) {
+      root.classList.toggle('face-left', pos.x < prev.x);
+      root.classList.add('walking');
+      clearTimeout(place.timer);
+      place.timer = setTimeout(() => { root.classList.remove('walking'); land(); }, 1050);
+    }
   }
   const corners = () => [
     [innerWidth - SIZE - MARGIN, innerHeight - SIZE - MARGIN],
@@ -68,7 +78,15 @@ export function createMascot({ onOpen }) {
 
   function say(text, { actions = [], ms = 6000 } = {}) {
     clearTimeout(bubbleTimer);
-    bubble.querySelector('p').textContent = text;
+    const p = bubble.querySelector('p');
+    clearInterval(typeTimer);
+    if (reduceMotion() || text.length > 80) p.textContent = text;
+    else {
+      // 한 글자씩 나타나는 효과. 화면 낭독기는 완성된 문장을 읽도록 aria-label에 전체를 둔다.
+      p.textContent = ''; p.setAttribute('aria-label', text);
+      let i = 0;
+      typeTimer = setInterval(() => { p.textContent = text.slice(0, ++i); if (i >= text.length) { clearInterval(typeTimer); p.removeAttribute('aria-label'); } }, 22);
+    }
     bubble.querySelector('.mimi-actions').innerHTML = actions.map((a, i) =>
       `<button type="button" class="button ${i ? 'secondary' : 'primary'} mimi-action" data-i="${i}">${escape(a.label)}</button>`).join('');
     bubble._actions = actions;
@@ -77,7 +95,21 @@ export function createMascot({ onOpen }) {
     setTimeout(() => root.classList.remove('talking'), 1400);
     if (!actions.length && ms) bubbleTimer = setTimeout(hush, ms);
   }
-  function hush() { bubble.hidden = true; bubble._actions = []; }
+  function hush() { bubble.hidden = true; bubble._actions = []; clearInterval(typeTimer); }
+  // 표정: happy(웃는 눈) · surprised(동그란 입) · sleepy(감은 눈 + z)
+  let moodTimer;
+  function mood(name, ms = 1600) {
+    root.dataset.mood = name;
+    clearTimeout(moodTimer);
+    if (ms) moodTimer = setTimeout(() => { delete root.dataset.mood; }, ms);
+  }
+  // 불규칙한 깜빡임
+  (function blink() {
+    setTimeout(() => {
+      if (!root.dataset.mood) { root.classList.add('blink'); setTimeout(() => root.classList.remove('blink'), 140); }
+      blink();
+    }, 2200 + Math.random() * 3800);
+  })();
 
   bubble.addEventListener('click', event => {
     const action = event.target.closest('.mimi-action');
@@ -97,21 +129,21 @@ export function createMascot({ onOpen }) {
     if (!drag) return;
     const dx = event.clientX - drag.sx, dy = event.clientY - drag.sy;
     if (!dragged && Math.hypot(dx, dy) < 6) return;
-    if (!dragged) { dragged = true; hush(); clearHighlight(); stopWander(); root.classList.add('held'); }
+    if (!dragged) { dragged = true; hush(); clearHighlight(); stopWander(); root.classList.add('held'); mood('surprised', 0); }
     place(drag.ox + dx, drag.oy + dy, true);
   });
   button.addEventListener('pointerup', () => {
     if (!drag) return;
     drag = null;
     if (!dragged) return;
-    root.classList.remove('held');
+    root.classList.remove('held'); mood('happy', 1200); land();
     homeSpot = { x: pos.x / innerWidth, y: pos.y / innerHeight };
     try { sessionStorage.setItem('mimi.spot', JSON.stringify(homeSpot)); } catch { /* ignore */ }
     say(['여기 있을게요!', '이 자리 좋네요.', '휴, 이사 완료!'][Math.floor(Math.random() * 3)], { ms: 2000 });
   });
   button.addEventListener('click', event => {
     if (dragged) { event.preventDefault(); dragged = false; return; }
-    hush(); clearHighlight(); onOpen();
+    hush(); clearHighlight(); mood('happy', 900); onOpen();
   });
   // 키보드로도 옮길 수 있게: Alt+방향키
   button.addEventListener('keydown', event => {
@@ -146,8 +178,11 @@ export function createMascot({ onOpen }) {
 
   // 한동안 아무 입력이 없으면 기지개를 켜거나 한마디 한다.
   let idleLine = () => '';
+  let sleepTimer;
   function poke() {
-    clearTimeout(idleTimer);
+    if (root.dataset.mood === 'sleepy') { mood('surprised', 700); }
+    clearTimeout(idleTimer); clearTimeout(sleepTimer);
+    sleepTimer = setTimeout(() => { if (!busy && bubble.hidden && !document.body.classList.contains('drawer-open')) mood('sleepy', 0); }, 75000);
     idleTimer = setTimeout(() => {
       if (busy || !bubble.hidden || document.body.classList.contains('drawer-open') || document.body.classList.contains('on-landing')) return;
       root.classList.add('stretch');
@@ -164,10 +199,19 @@ export function createMascot({ onOpen }) {
     const r = el?.getBoundingClientRect();
     const visible = r && r.bottom > 70 && r.top < innerHeight && r.width;
     if (visible) {
-      const right = r.right + SIZE + MARGIN * 2 < innerWidth;
-      place(right ? r.right + 10 : r.left - SIZE - 10, Math.min(innerHeight - SIZE - MARGIN, Math.max(80, r.top + r.height / 2 - SIZE / 2)));
+      const y = Math.min(innerHeight - SIZE - MARGIN, Math.max(80, r.top + r.height / 2 - SIZE / 2));
+      // 본문 양옆에 빈 여백이 있으면 그쪽에 선다(내용을 가리지 않게).
+      const content = document.querySelector('main')?.getBoundingClientRect();
+      const rightGap = content ? innerWidth - content.right : 0, leftGap = content ? content.left : 0;
+      if (content && rightGap > SIZE + 24) place(content.right + (rightGap - SIZE) / 2, y);
+      else if (content && leftGap > SIZE + 24) place((leftGap - SIZE) / 2, y);
+      else {
+        const right = r.right + SIZE + MARGIN * 2 < innerWidth;
+        place(right ? r.right + 10 : r.left - SIZE - 10, y);
+      }
     }
     root.classList.add('cheer');
+    mood('happy', 1800);
     setTimeout(() => root.classList.remove('cheer'), 700);
     say(text, { ms });
     reactTimer = setTimeout(() => { if (!busy) home(); }, ms + 300);
@@ -232,7 +276,7 @@ export function createMascot({ onOpen }) {
     if (announce) { root.classList.add('changing'); setTimeout(() => root.classList.remove('changing'), 600); }
   }
   return {
-    setBranch, say, hush, point, tour, home, clearHighlight, react,
+    setBranch, say, hush, point, tour, home, clearHighlight, react, mood,
     setIdleLine(fn) { idleLine = fn; },
     branchLine: branch => LINES[BRANCH_KEY[branch] ?? 'army'],
     setOpen(open) { button.setAttribute('aria-expanded', String(open)); root.classList.toggle('docked', open); if (open) { clearHighlight(); hush(); } },

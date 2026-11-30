@@ -626,3 +626,51 @@ body:not([data-branch]) .landing-mimi [data-hat="army"], body[data-branch="army"
 @keyframes mimi-cheer { 30% { transform: translateY(-14px) scale(1.06); } 60% { transform: translateY(0) scale(.96, 1.04); } }
 @keyframes mimi-stretch { 40% { transform: scale(.94, 1.12); } 70% { transform: scale(1.04, .95); } }
 @media (prefers-reduced-motion: reduce) { .mimi.cheer .mimi-body-g, .mimi.stretch .mimi-body-g, .mimi.lean-down .mimi-body-g, .mimi.lean-up .mimi-body-g { animation: none; transform: none; } }
+
+/* ===== 미미 표정·걸음 다듬기 ===== */
+.mimi-eyes ellipse { animation: none; transition: transform .08s; }
+.mimi.blink .mimi-eyes ellipse { transform: scaleY(.12); }
+.mimi-glint { fill: #fff; }
+.mimi-eyes-happy, .mimi-eyes-sleep { fill: none; stroke: #13203a; stroke-width: 2.2; stroke-linecap: round; display: none; }
+.mimi-mouth-o { fill: #13203a; display: none; }
+.mimi-zzz { display: none; font: 700 10px system-ui, sans-serif; fill: #5a6478; }
+[data-mood="happy"] .mimi-eyes, [data-mood="sleepy"] .mimi-eyes { display: none; }
+[data-mood="happy"] .mimi-eyes-happy, [data-mood="sleepy"] .mimi-eyes-sleep { display: inline; }
+[data-mood="happy"] .mimi-mouth { d: path("M27 45q5 5 10 0"); stroke-width: 2.4; }
+[data-mood="surprised"] .mimi-mouth { display: none; }
+[data-mood="surprised"] .mimi-mouth-o { display: inline; }
+[data-mood="surprised"] .mimi-eyes ellipse { transform: scale(1.15); }
+[data-mood="sleepy"] .mimi-zzz { display: inline; animation: zzz 2.4s ease-in-out infinite; }
+[data-mood="sleepy"] .mimi-body-g { animation-duration: 4.5s; }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -8px); } }
+.mimi-button svg { transition: transform .25s; }
+.mimi.face-left .mimi-button svg { transform: scaleX(-1); }
+.mimi-foot { transform-box: fill-box; transform-origin: center; }
+.mimi.walking .mimi-foot-l { animation: step .32s ease-in-out infinite; }
+.mimi.walking .mimi-foot-r { animation: step .32s ease-in-out infinite .16s; }
+@keyframes step { 50% { transform: translateY(-2.5px); } }
+.mimi.landing .mimi-body-g { animation: land .38s ease-out; }
+@keyframes land { 30% { transform: scale(1.1, .9); } 70% { transform: scale(.97, 1.04); } }
+.mimi-button:active .mimi-body-g { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .mimi.walking .mimi-foot-l, .mimi.walking .mimi-foot-r, .mimi.landing .mimi-body-g, [data-mood="sleepy"] .mimi-zzz { animation: none; } }
+
+/* 미미가 말로 알려 주므로 화면 아래 토스트는 낭독기용으로만 남긴다 */
+body.has-mimi .toast:not(:empty) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-content; height: auto; padding: .9rem 1.25rem; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+
+/* 말풍선·카드 세부 */
+.mimi-bubble p { min-height: 1.4em; }
+.mimi-bubble { border-color: #c9d4f7; }
+.candidate { border-color: #e6eaf2; }
+.candidate .card-actions .button { min-height: 44px; }
+.compare-toggle:not(.aside-remove)[aria-pressed="true"]::before { content: "✓ "; }
+.filter-chip { transition: background .15s, color .15s, border-color .15s; }
+.filter-chip:hover { border-color: var(--green); }
+.button.primary { box-shadow: 0 2px 8px #3459e633; }
+.button.primary:hover { box-shadow: 0 4px 14px #3459e64d; transform: translateY(-1px); }
+.button { transition: background .15s, box-shadow .15s, transform .15s; }
+@media (prefers-reduced-motion: reduce) { .button.primary:hover { transform: none; } }
+.landing-mimi .mimi-body-g { animation: landing-hop 3.2s ease-in-out infinite; }
+@keyframes landing-hop { 0%, 60%, 100% { transform: translateY(0); } 70% { transform: translateY(-12px) scale(1.03, .98); } 80% { transform: translateY(0) scale(1.06, .94); } 88% { transform: scale(.98, 1.03); } }
+.page-heading.centered { text-align: center; max-width: 760px; margin-inline: auto; }
+.mimi-zzz { font-size: 12px; }
