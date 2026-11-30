@@ -20,12 +20,15 @@
         <a href="#/profile" data-nav="profile">내 프로필 <span id="profile-count" class="count" hidden>0</span></a>
         <a href="#/candidates" data-nav="candidates">후보 목록</a>
         <a href="#/compare" data-nav="compare">비교함 <span id="compare-count" class="count">0</span></a>
-        <a href="#/advice" data-nav="advice" class="nav-ai">AI 조언</a>
       </nav>
     </div>
   </header>
   <div id="storage-warning" class="storage-warning" hidden></div>
   <main id="main" tabindex="-1"><p class="loading" role="status">보직 정보를 불러오고 있습니다.</p></main>
+  <aside id="assistant-drawer" class="assistant-drawer" aria-label="미미 도우미" hidden>
+    <header class="drawer-head"><span class="drawer-avatar" aria-hidden="true"></span><div><strong>미미 도우미</strong><small>병무청 자료로 답해요</small></div><button type="button" class="drawer-close" aria-label="대화창 닫기">×</button></header>
+    <div class="drawer-body"></div>
+  </aside>
   <div id="announcement" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   <footer class="site-footer">
     <div><strong>미미파</strong><p>내 조건에서 시작하는 보직 탐색</p></div>

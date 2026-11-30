@@ -3,6 +3,7 @@ import { createDataStore } from './data.js';
 import { createSimilarityClient } from './ai.js';
 import { adviceCatalog } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
+import { createMascot } from './mascot.js';
 import { escape, URLS, official, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
 
 const main = document.querySelector('#main');
@@ -33,7 +34,7 @@ function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /
 function updateProfileCount() { const node = document.querySelector('#profile-count'); if (node) { node.textContent = conditions.selected.length; node.hidden = !conditions.selected.length; } }
 export const currentProfile = () => ({ branch: conditions.branch, selected: [...conditions.selected] });
 let d1, manifest, report, positions = [], compared = [], namesState, queryState, ai, advice;
-let suggestions = [], activeSuggestion = -1, unjoinedOpen = false, pendingProfileAdvice = false;
+let suggestions = [], activeSuggestion = -1, unjoinedOpen = false;
 const evidenceById = new Map();
 const validIds = () => positions.map(p => p.id);
 const queryKey = () => JSON.stringify([conditions.branch, conditions.selected]);
@@ -244,17 +245,15 @@ function render(focus = true) {
     previous?.matches('.unjoined-group > summary') ? '.unjoined-group > summary' :
     ['data-recruitment', 'data-compare', 'data-ai-stop', 'data-ai-retry'].filter(attr => previous?.hasAttribute(attr))
       .map(attr => `[${attr}="${CSS.escape(previous.getAttribute(attr))}"]`).join('');
-  if (location.hash !== '#/advice' && main.querySelector('.advice')) advice.leave();
   let active = 'candidates';
   if (isHome()) { main.innerHTML = renderHome(); active = 'home'; }
   else if (isProfile()) { main.innerHTML = renderProfile(); active = 'profile'; }
   else if (location.hash === '#/candidates') main.innerHTML = renderCandidates();
   else if (location.hash === '#/advice') {
-    if (ai?.status === 'loading') clearAI();
-    main.innerHTML = advice.html();
-    advice.mount(main);
-    if (pendingProfileAdvice) { pendingProfileAdvice = false; advice.profileAdvice(); }
-    active = 'advice';
+    // AI 조언은 이제 마스코트 대화창에서 연다. 예전 주소로 오면 홈을 보여 주고 대화창을 연다.
+    history.replaceState(null, '', '#/');
+    main.innerHTML = renderHome(); active = 'home';
+    openDrawer();
   }
   else if (location.hash === '#/compare') { main.innerHTML = renderCompare(); active = 'compare'; }
   else if (location.hash.startsWith('#/position/')) {
@@ -327,7 +326,7 @@ main.addEventListener('toggle', event => {
 main.addEventListener('submit', event => { if (['conditions-form', 'profile-form'].includes(event.target.id)) { event.preventDefault(); location.hash = '/candidates'; } });
 main.addEventListener('reset', event => { event.preventDefault(); if (conditions.selected.length && !confirm('담아 둔 프로필을 모두 비울까요? 이 브라우저에 저장된 프로필도 지워져요.')) return; conditions = emptyConditions(); clearProfile(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
 main.addEventListener('click', event => {
-  if (event.target.closest('[data-profile-advice]') && location.hash !== '#/advice') pendingProfileAdvice = true;
+  if (event.target.closest('[data-profile-advice]')) { event.preventDefault(); openDrawer(); advice.profileAdvice(); return; }
   if (event.target.closest('[data-source-link]')) {
     event.preventDefault();
     const target = document.querySelector('#data-sources');
@@ -361,16 +360,77 @@ main.addEventListener('click', event => {
 });
 window.addEventListener('offline', () => { if (ai?.status === 'loading') aiClient.cancel(); });
 document.querySelector('.skip-link').addEventListener('click', event => { event.preventDefault(); main.focus(); main.scrollIntoView(); });
+const drawer = document.querySelector('#assistant-drawer');
+let mascot;
+function openDrawer() {
+  if (!advice) return;
+  // 열 때마다 다시 그려 프로필 변경을 반영한다. 대화 내역(turns)은 advice 화면이 기억한다.
+  drawer.querySelector('.drawer-body').innerHTML = advice.html();
+  advice.mount(drawer.querySelector('.drawer-body'));
+  drawer.hidden = false;
+  document.body.classList.add('drawer-open');
+  mascot?.setOpen(true);
+  drawer.querySelector('#advice-question')?.focus();
+}
+function closeDrawer() {
+  drawer.hidden = true;
+  document.body.classList.remove('drawer-open');
+  mascot?.setOpen(false);
+  mascot?.home();
+  document.querySelector('.mimi-button')?.focus();
+}
+drawer.querySelector('.drawer-close').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !drawer.hidden) closeDrawer(); });
+const routeKey = () => isHome() ? 'home' : isProfile() ? 'profile' : location.hash === '#/candidates' ? 'candidates' : location.hash === '#/compare' ? 'compare' : location.hash.startsWith('#/position/') ? 'detail' : '';
+const TIPS = {
+  home: () => conditions.selected.length ? '프로필이 준비됐어요! 관심 군을 고르고 아래 버튼을 눌러 보세요.' : '안녕하세요, 미미예요! 먼저 “내 프로필”에 전공이나 자격증을 담아 볼까요?',
+  profile: () => '전공·자격증·면허를 검색해서 담아 주세요. 담은 건 이 브라우저에 저장돼요.',
+  candidates: () => '모집구분 버튼으로 후보를 좁혀 보세요. 마음에 들면 비교함에 담기!',
+  compare: () => '담은 특기를 나란히 비교하는 곳이에요. 궁금한 건 저를 눌러 물어보세요.',
+  detail: () => '모집 조건 원문과 일정을 확인할 수 있어요.',
+};
+const TOURS = {
+  home: [
+    { selector: '#conditions-form .segmented', text: '① 여기서 관심 있는 군을 골라요.' },
+    { selector: '.profile-summary', text: '② 내 프로필이에요. 담은 전공·자격으로 특기를 찾아요. “프로필 수정”으로 바꿀 수 있어요.' },
+    { selector: '#conditions-form button[type=submit]', text: '③ 준비됐으면 이 버튼으로 특기를 찾아요!' },
+    { selector: '.advice-card', text: '프로필이 있으면 여기서 맞춤 조언도 받을 수 있어요.' },
+  ],
+  profile: [
+    { selector: '#profile-form .segmented', text: '전공·자격·면허 중 무엇을 담을지 골라요.' },
+    { selector: '#name-search', text: '여기에 이름을 입력하고 목록에서 고르면 담겨요.' },
+    { selector: '.profile-cart', text: '담은 항목은 여기 모여요. ×로 뺄 수 있어요.' },
+    { selector: '.cart-submit', text: '다 담았으면 이 버튼으로 특기를 찾아요.' },
+  ],
+  candidates: [
+    { selector: '.condition-bar', text: '지금 적용된 조건이에요. 바꾸려면 “조건 수정하기”.' },
+    { selector: '.list-filters', text: '모집구분으로 후보를 좁힐 수 있어요.' },
+    { selector: '.candidate .compare-toggle', text: '마음에 드는 특기는 비교함에 담아요.' },
+    { selector: '#compare-aside', text: '담은 특기는 여기 모이고, 2개 이상이면 비교할 수 있어요.' },
+  ],
+  compare: [{ selector: '.compare-table', text: '항목별로 나란히 비교해요. 표는 좌우로 넘겨 볼 수 있어요.' }],
+  detail: [{ selector: '.detail-grid', text: '모집구분, 일정, 조건 원문이 여기 있어요.' }],
+};
+const tipped = new Set();
+function routeTip() {
+  const key = routeKey();
+  if (!mascot || !key || tipped.has(key) || !drawer.hidden) return;
+  tipped.add(key);
+  setTimeout(() => mascot.say(TIPS[key](), { actions: TOURS[key] ? [{ label: '화면 안내', run: () => mascot.tour(TOURS[key]) }] : [], ms: 0 }), 600);
+}
+function startTour() { closeDrawer(); const steps = TOURS[routeKey()]; if (steps) mascot.tour(steps); else mascot.say('이 화면은 따로 안내할 게 없어요.'); }
+
 async function start() {
   try {
     [d1, manifest, report] = await Promise.all(['specialties.json', 'eligibility/index.json', 'join-report.json'].map(store.get));
     if (d1.meta.complete !== true || manifest.meta.complete !== true || manifest.version !== 2) throw new Error('완성 사본 필요');
     positions = createCatalog(d1, manifest, report);
-    advice = createAdviceScreen({ d1, manifest, store, positions, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }) }, adviceCatalog(d1, positions), aiClient);
+    advice = createAdviceScreen({ d1, manifest, store, positions, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }), onTour: startTour }, adviceCatalog(d1, positions), aiClient);
     readProfile(); updateProfileCount();
     compared = readCompare();
-    render(false);
-    window.addEventListener('hashchange', () => render());
+    mascot = createMascot({ onOpen: () => (drawer.hidden ? openDrawer() : closeDrawer()) });
+    render(false); routeTip();
+    window.addEventListener('hashchange', () => { render(); routeTip(); });
     window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) { compared = readCompare(); if (location.hash === '#/compare') render(false); else updateCompare(); } });
   } catch {
     main.innerHTML = `<section class="empty panel" role="alert"><h1>공식 자료를 불러오지 못했습니다</h1><p>정적 서버와 연결 상태를 확인한 뒤 다시 시도해 주세요. 지원 가능 여부를 판단할 수 없습니다.</p>${source({ source: URLS.d1 }, '조회 실패 · 확인 불가')}${source({ source: URLS.d2 }, '조회 실패 · 확인 불가')}<button class="button primary" data-reload>다시 불러오기</button></section>`;
