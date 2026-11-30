@@ -36,7 +36,7 @@ test('CORS only allows listed origins, including preflight and failure responses
 });
 test('relay rejects missing or malformed facts, excessive question length, declared and streamed byte sizes', async () => {
   for (const bad of [{ facts: [] }, { facts: undefined }, { facts: [{ id: 'f1' }] },
-    { question: '가'.repeat(301) }, { question: ' ' }, { pattern: 'P13' }, { pattern: { toString: null } },
+    { question: '가'.repeat(301) }, { question: ' ' }, { pattern: 'P14' }, { pattern: { toString: null } },
     { allowedLinks: 'bad' }, { facts: [payload.facts[0], payload.facts[0]] }]) {
     const res = await createRelay(unreachable)(request({ body: JSON.stringify({ ...payload, ...bad }) }), env);
     assert.equal(res.status, 400);

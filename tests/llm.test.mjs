@@ -32,7 +32,7 @@ test('verifier rejects invented, uncited, malformed, overlong or prohibited outp
     json('코드는 3이에요 [f3].', ['f3']), json('30개예요 [f1]. 별도 일정입니다 [f2].', ['f1', 'f2']),
     json('확인된 값은 15.2%예요 [f2].', ['f2']), json('확인일은 2026년 11월 30일 [f1].'),
     json('접수는 2026년 11월 30일 14:01이에요 [f2].', ['f2']),
-    json('기한은 확정입니다. 자료에도 있어요 [f1].'), json('자료예요 [f1]. '.repeat(6)),
+    json('기한은 확정입니다. 자료에도 있어요 [f1].'), json('자료예요 [f1]. '.repeat(7)), json('자료예요 [f1]. 담아 보세요. 확인해 보세요. 살펴보세요.'), json('면접이 없어요. 자료예요 [f1].'),
     ...['합격', '지원 불가', '지원할 수 없는', '확실히', '보장', 'https://evil.test', allowed + '1',
       'www.evil.test', '알수없는주소.kr', 'localhost:8080', 'evil.test', '//evil.test', 'ftp://evil.test', 'javascript:alert(1)', '<img>', '두 개', '５０개']
       .map(word => json('자료 ' + word + ' [f1].')),
@@ -90,16 +90,18 @@ test('snapshot charts and source footers appear offline and after generation', a
   assert.equal(buildChart(compared).rows.length, 2);
   assert.match(renderChart(buildChart(compared)), /<th scope="col">.*<th scope="col">/s);
   const p7 = await buildAdviceResult('P07', { targets: [ai] }, ctx);
-  const offline = renderAdviceResult(p7, null);
+  const offline = renderAdviceResult(p7, null, false, true);
   assert(offline.includes(p7.body) && offline.includes(FALLBACK_NOTE) && offline.includes('<svg'));
   const [date] = buildChart(p7).rows;
   const generated = verifyAnswer(json('접수 시작은 ' + date.value + '예요 [f2].', ['f2']), p7);
   assert.ok(generated);
   const online = renderAdviceResult(p7, generated);
-  assert(online.includes('원래 자료 보기') && online.includes('[f2]') && online.includes('<svg'));
-  assert(online.includes('AI가 공식 자료를 문장으로 엮은 답변입니다'));
-  assert(online.indexOf(generated.answer) < online.indexOf(p7.footer));
-  assert(online.indexOf(p7.body) > online.indexOf('원래 자료 보기'));
+  // 확인된 정보(공식 자료)가 먼저, 맞춤 조언(AI 설명)이 뒤에 온다.
+  assert(online.includes('확인된 정보') && online.includes('맞춤 조언') && online.includes('<sup class="cite"') && online.includes('<svg'));
+  assert(online.indexOf(p7.body) < online.indexOf(p7.footer) && online.indexOf(p7.footer) < online.indexOf('맞춤 조언'));
+  assert(!online.includes(FALLBACK_NOTE));
+  // 근거 없는 제안 문장은 제안형 어미일 때만 두 개까지 통과한다.
+  assert.ok(verifyAnswer(json('접수 시작은 ' + date.value + '예요 [f2]. 비교함에 담아 보세요.', ['f2']), p7));
   const noFacts = await buildAdviceResult('P09', {}, ctx);
   assert.deepEqual(noFacts.facts, []);
 });

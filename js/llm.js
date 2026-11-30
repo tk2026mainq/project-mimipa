@@ -46,17 +46,25 @@ export function verifyAnswer(json, { facts, allowedLinks }) {
   if (!answer || answer.length > 2400 || forbidden.test(answer) || !/[가-힣]/.test(answer)) return null;
   const masked = maskLinks(answer, allowedLinks);
   if (masked === null || /[\[\]<>]/.test(masked.replace(citation, ''))) return null;
-  const byId = new Map(facts.map(fact => [fact.id, fact.value]));
+  // label도 공식 자료(특기명 등)이므로 숫자 대조 범위에 포함한다. 예: 'K239포병'.
+  const byId = new Map(facts.map(fact => [fact.id, `${fact.label} ${fact.value}`]));
   const used = new Set(result.usedFactIds);
   if (!used.size || used.size !== result.usedFactIds.length || [...used].some(id => !byId.has(id))) return null;
   const seen = new Set();
   // Accept citations immediately before or after their sentence's final punctuation.
   const punctuated = masked.replace(/([.!?。！？])\s*((?:\[f\d+\]\s*)+)/g, '$2$1 ');
   const sentences = punctuated.split(/(?<!\d)\.|\.(?!\d)|[!?。！？\n]+/u).map(s => s.trim()).filter(Boolean);
-  if (!sentences.length || sentences.length > 5) return null;
+  if (!sentences.length || sentences.length > 6) return null;
+  let uncited = 0;
   for (const sentence of sentences) {
     const ids = [...sentence.matchAll(citation)].map(match => match[1]);
-    if (!ids.length || ids.some(id => !used.has(id))) return null;
+    // 숫자·수량 표현이 없는 제안 문장은 두 개까지 근거 없이 허용한다(예: 비교함에 담아 보세요).
+    if (!ids.length) {
+      // 제안형 어미(…세요, …어때요)로 끝나는 문장만 허용해 근거 없는 단정을 막는다.
+      if (++uncited > 2 || /\p{N}/u.test(sentence) || (sentence.match(writtenCount) || []).length || !/(세요|어때요)$/.test(sentence)) return null;
+      continue;
+    }
+    if (ids.some(id => !used.has(id))) return null;
     ids.forEach(id => seen.add(id));
     const claim = sentence.replace(citation, '').trim();
     if (!claim || /\p{N}/u.test(claim.replace(/[0-9]/g, ''))) return null;

@@ -8,22 +8,32 @@ import { escape, link } from './view.js';
 import { buildChart, renderChart } from './advice-charts.js';
 import { requestAnswer, FALLBACK_NOTE } from './llm.js';
 import { RELAY_URL } from './config.js';
+import { buildProfileInsight } from './insight.js';
 
 const fallbackNote = `<p class="hint advice-generation-note">${FALLBACK_NOTE}</p>`;
-export function renderAdviceResult(result, generated, pending = false) {
+const FOLLOW_UPS = {
+  P01: ['P07', 'P05'], P02: ['P01', 'P03'], P03: ['P05', 'P07'], P04: ['P07', 'P03'], P05: ['P07', 'P03'],
+  P06: ['P07', 'P05'], P07: ['P05', 'P03'], P13: ['P07', 'P05'],
+};
+// 답변 카드는 두 부분: ① 확인된 정보(공식 자료 그대로) ② 맞춤 조언(상담형 설명 + 다음 행동).
+export function renderAdviceResult(result, generated, pending = false, attempted = false) {
   const chart = renderChart(buildChart(result, generated?.chart));
-  if (!generated) return result.body + chart + result.footer + (pending
-    ? '<p class="hint" role="status">자연스러운 답변을 만들고 있어요.</p>' : fallbackNote);
-  const facts = result.facts.map(f => `<li>[${escape(f.id)}] ${escape(f.label)} · ${escape(f.value)}
-    <small class="meta"> · ${f.source.split(' ').map(url => link(url, '출처')).join(' · ')} · 자료 확인일 ${escape(f.checkedAt)}</small></li>`).join('');
-  return `<small class="meta">AI가 공식 자료를 문장으로 엮은 답변입니다</small>
-    <p>${escape(generated.answer).replace(/\s*\[f(\d+)\]/g, '<sup class="cite" title="근거 $1">$1</sup>')}</p>${result.footer}${result.note ? `<p class="hint">${escape(result.note)}</p>` : ''}${chart}
-    <details class="advice-original"><summary>원래 자료 보기</summary>${result.body}<ul>${facts}</ul></details>`;
+  const info = `<section class="advice-part advice-info"><h3>확인된 정보 <small>병무청 공식 자료</small></h3>${result.body}${chart}${result.extra ?? ''}${result.footer}${result.note ? `<p class="hint">${escape(result.note)}</p>` : ''}</section>`;
+  const cite = text => escape(text).replace(/\s*((?:\[f\d+\])+)/g, (_, group) => { const ids = group.match(/\d+/g); return `<sup class="cite" title="근거 ${ids.join(', ')}">${ids.join(',')}</sup>`; });
+  let counsel = '';
+  if (pending) counsel = '<p class="hint" role="status">맞춤 조언을 정리하고 있어요…</p>';
+  else if (generated) counsel = `<p>${cite(generated.answer)}</p><small class="meta">AI가 위 공식 자료만 근거로 엮은 설명이에요. 숫자·날짜는 자료와 일치하는지 확인을 거쳤어요.</small>`;
+  else if (result.insight) counsel = result.insight + (attempted ? fallbackNote : '');
+  else if (attempted) counsel = fallbackNote;
+  const follow = (FOLLOW_UPS[result.pattern] ?? []).map(id => patternsById.get(id)).filter(Boolean);
+  const next = follow.length ? `<div class="advice-next"><span>이어서 물어보기</span>${follow.map(p => `<button type="button" class="chip filter-chip" data-followup="${p.id}">${escape(p.label)}</button>`).join('')}</div>` : '';
+  return info + (counsel || next ? `<section class="advice-part advice-counsel"><h3><span class="advice-avatar small" aria-hidden="true">미</span>맞춤 조언</h3>${counsel}${next}</section>` : '');
 }
 
 const QUESTION_LIMIT = 500;
 const OPTION_LIMIT = 30;
-const patternsById = new Map(PATTERNS.map(pattern => [pattern.id, pattern]));
+const PROFILE_PATTERN = { id: 'P13', label: '내 프로필 맞춤 조언' };
+const patternsById = new Map([...PATTERNS, PROFILE_PATTERN].map(pattern => [pattern.id, pattern]));
 const examples = ['P01', 'P04', 'P05', 'P07'].map(id => patternsById.get(id).examples[0]);
 
 function patternMenu() {
@@ -103,18 +113,21 @@ export function createAdviceScreen(context, catalog, client) {
     const revision = turn.revision;
     transition(turn, 'lookup', '공식 자료에서 답을 찾고 있습니다.');
     try {
-      const result = await buildAdviceResult(turn.pattern, slots, context);
+      const result = turn.pattern === 'P13' ? await buildProfileInsight(context.profile(), context) : await buildAdviceResult(turn.pattern, slots, context);
       if (turn.revision !== revision) return;
+      if (!result) throw new Error('empty profile');
+      result.pattern = turn.pattern;
       const { facts, allowedLinks } = result;
       const payload = { question: turn.question, pattern: turn.pattern, facts, allowedLinks };
-      let generated = null;
+      let generated = null, attempted = false;
       if (RELAY_URL && result.canGenerate && facts.length && turn.question.length <= 300) {
+        attempted = true;
         turn.answer = renderAdviceResult(result, null, true);
         transition(turn, 'answer');
         generated = await requestAnswer(payload);
         if (turn.revision !== revision) return;
       }
-      turn.answer = renderAdviceResult(result, generated);
+      turn.answer = renderAdviceResult(result, generated, false, attempted);
     } catch {
       if (turn.revision !== revision) return;
       turn.answer = adviceFallback(turn.pattern, slots, context) + fallbackNote;
@@ -222,6 +235,13 @@ export function createAdviceScreen(context, catalog, client) {
     }
   }
 
+  function profileAdvice() {
+    const turn = addTurn('내 프로필에 맞춰 조언해 줘');
+    turn.pattern = 'P13';
+    answer(turn);
+    thread.lastElementChild.scrollIntoView({ block: 'nearest' });
+  }
+
   function mount(container) {
     root = container.querySelector('.advice');
     thread = root.querySelector('.advice-thread');
@@ -250,6 +270,14 @@ export function createAdviceScreen(context, catalog, client) {
       const button = event.target.closest('button');
       if (!button) return;
       if (button.hasAttribute('data-example')) return ask(examples[Number(button.dataset.example)]);
+      if (button.hasAttribute('data-profile-advice')) return profileAdvice();
+      if (button.hasAttribute('data-followup')) {
+        const next = addTurn(patternsById.get(button.dataset.followup).label);
+        selectPattern(next, button.dataset.followup);
+        const last = thread.lastElementChild;
+        last.scrollIntoView({ block: 'nearest' });
+        return (last.querySelector('[data-picker-search], [data-option]') || last.querySelector('.advice-answer')).focus();
+      }
       const item = button.closest('.advice-thread > li');
       const turn = item ? turns[[...thread.children].indexOf(item)] : null;
       if (button.hasAttribute('data-pattern')) {
@@ -276,6 +304,7 @@ export function createAdviceScreen(context, catalog, client) {
 
   return {
     mount,
+    profileAdvice,
     leave() {
       // Conversation and any in-flight reply live only while this screen is open.
       if (classification) {
@@ -291,6 +320,9 @@ export function createAdviceScreen(context, catalog, client) {
       <div class="advice-starter advice-welcome">
         <span class="advice-avatar" aria-hidden="true">미</span>
         <div class="advice-bubble"><p><strong>안녕하세요!</strong> 전공·자격으로 찾을 수 있는 특기, 면접 여부, 신체조건, 접수 일정 등을 물어보세요.</p>
+        ${context.profile().selected.length
+          ? `<button type="button" class="button primary profile-advice-button" data-profile-advice>내 프로필(${context.profile().selected.length}개)로 맞춤 조언 받기</button>`
+          : '<p class="hint"><a href="#/">내 프로필에 전공·자격을 담으면</a> 맞춤 조언도 받을 수 있어요.</p>'}
         <h2 class="sr-only">예시 질문</h2>
         <div class="advice-chips">${examples.map((example, index) => `<button type="button" class="chip filter-chip" data-example="${index}">${escape(example)}</button>`).join('')}</div>
         <details><summary>질문 유형 직접 고르기</summary>${patternMenu()}</details></div>

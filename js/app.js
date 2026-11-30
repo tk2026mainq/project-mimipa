@@ -33,7 +33,7 @@ function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /
 function updateProfileCount() { const node = document.querySelector('#profile-count'); if (node) { node.textContent = conditions.selected.length; node.hidden = !conditions.selected.length; } }
 export const currentProfile = () => ({ branch: conditions.branch, selected: [...conditions.selected] });
 let d1, manifest, report, positions = [], compared = [], namesState, queryState, ai, advice;
-let suggestions = [], activeSuggestion = -1, unjoinedOpen = false;
+let suggestions = [], activeSuggestion = -1, unjoinedOpen = false, pendingProfileAdvice = false;
 const evidenceById = new Map();
 const validIds = () => positions.map(p => p.id);
 const queryKey = () => JSON.stringify([conditions.branch, conditions.selected]);
@@ -237,6 +237,7 @@ function render(focus = true) {
     if (ai?.status === 'loading') clearAI();
     main.innerHTML = advice.html();
     advice.mount(main);
+    if (pendingProfileAdvice) { pendingProfileAdvice = false; advice.profileAdvice(); }
     active = 'advice';
   }
   else if (location.hash === '#/compare') { main.innerHTML = renderCompare(); active = 'compare'; }
@@ -310,6 +311,7 @@ main.addEventListener('toggle', event => {
 main.addEventListener('submit', event => { if (event.target.id === 'conditions-form') { event.preventDefault(); location.hash = '/candidates'; } });
 main.addEventListener('reset', event => { event.preventDefault(); if (conditions.selected.length && !confirm('담아 둔 프로필을 모두 비울까요? 이 브라우저에 저장된 프로필도 지워져요.')) return; conditions = emptyConditions(); clearProfile(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
 main.addEventListener('click', event => {
+  if (event.target.closest('[data-profile-advice]') && location.hash !== '#/advice') pendingProfileAdvice = true;
   if (event.target.closest('[data-source-link]')) {
     event.preventDefault();
     const target = document.querySelector('#data-sources');
@@ -348,7 +350,7 @@ async function start() {
     [d1, manifest, report] = await Promise.all(['specialties.json', 'eligibility/index.json', 'join-report.json'].map(store.get));
     if (d1.meta.complete !== true || manifest.meta.complete !== true || manifest.version !== 2) throw new Error('완성 사본 필요');
     positions = createCatalog(d1, manifest, report);
-    advice = createAdviceScreen({ d1, manifest, store, positions }, adviceCatalog(d1, positions), aiClient);
+    advice = createAdviceScreen({ d1, manifest, store, positions, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }) }, adviceCatalog(d1, positions), aiClient);
     readProfile(); updateProfileCount();
     compared = readCompare();
     render(false);
