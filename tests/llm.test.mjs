@@ -51,6 +51,7 @@ test('request uses only the contract and falls back on disabled, empty, timeout 
   } }));
   let signal;
   for (const fetcher of [() => { throw Error(); }, () => new Response('', { status: 429 }),
+    () => new Response(null, { status: 502 }),
     () => new Response(json('55명 [f1].')), () => new Response('bad json'),
     (_, init) => { signal = init.signal; return { ok: true, text: () => new Promise(() => {}) }; }]) {
     assert.equal(await requestAnswer(payload, { url, fetcher, timeout: 10 }), null);

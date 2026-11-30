@@ -1,14 +1,14 @@
 # 자연스러운 답변 릴레이
 
-정적 앱의 기본 설정은 꺼짐입니다. 생성 문장을 사용하려는 운영자만 Anthropic Console에서 API 키를 발급받고 API 사용 잔액과 모델 접근 권한을 확인합니다. 키는 서버에서만 읽습니다. [Anthropic Console](https://platform.claude.com/)
+정적 앱의 기본 설정은 꺼짐입니다. 생성 문장을 사용하려는 운영자만 Google AI Studio에서 API 키를 발급받고 프로젝트의 할당량과 모델 접근 권한을 확인합니다. 키는 서버에서만 읽습니다. [Google AI Studio](https://aistudio.google.com/apikey)
 
 ## 로컬에서 실행
 
-1. Node.js 22 이상에서 저장소 루트의 비공개 `.env`에 운영자가 `LLM_API_KEY`를 설정합니다. 같은 이름의 환경 변수로도 실행할 수 있습니다. `LLM_MODEL`을 비워 두면 `claude-haiku-5-5`를 사용합니다.
-2. 터미널에서 `node relay/dev-server.mjs`를 실행합니다. 기본 주소는 `http://127.0.0.1:8787/api/answer`입니다. 포트는 예를 들어 `PORT=8788 node relay/dev-server.mjs`로 바꿀 수 있습니다.
-3. 앱의 [js/config.js](../js/config.js)에서 `RELAY_URL`을 위의 전체 주소로 설정합니다. 다른 터미널에서 저장소 루트에 `python3 -m http.server 8000 --bind 127.0.0.1`을 실행하고 `http://localhost:8000/#/advice`를 엽니다. 유형 직접 선택 → 모집 일정 → 특기를 고르면 분류 모델 다운로드 없이 사용해 볼 수 있습니다.
+1. Node.js 22 이상에서 저장소 루트의 비공개 `.env`에 운영자가 `LLM_API_KEY`를 설정합니다. 같은 이름의 환경 변수로도 실행할 수 있습니다. `LLM_MODEL`을 비워 두면 `gemini-3.5-flash-lite`를 사용합니다.
+2. 터미널에서 `ALLOWED_ORIGINS=http://127.0.0.1:8765 node relay/dev-server.mjs`를 실행합니다. 기본 주소는 `http://127.0.0.1:8787/api/answer`입니다. 포트는 예를 들어 `PORT=8788 node relay/dev-server.mjs`로 바꿀 수 있습니다.
+3. 앱의 [js/config.js](../js/config.js)에서 `RELAY_URL`을 위의 전체 주소로 설정합니다. 다른 터미널에서 저장소 루트에 `python3 -m http.server 8765 --bind 127.0.0.1`을 실행하고 `http://127.0.0.1:8765/#/advice`를 엽니다. 유형 직접 선택 → 모집 일정 → 특기를 고르면 분류 모델 다운로드 없이 사용해 볼 수 있습니다.
 
-로컬 릴레이가 기본으로 허용하는 출처는 `http://localhost:8000`과 `http://127.0.0.1:8000`입니다. 다른 앱 주소는 서버의 `ALLOWED_ORIGINS`에 쉼표로 구분해 적습니다. 프로토콜·호스트·포트까지만 적습니다. 개발 서버는 루프백에서만 수신하며 질문이나 키를 기록하지 않습니다.
+로컬 릴레이가 기본으로 허용하는 출처는 `http://127.0.0.1:8765`, `http://localhost:8000`과 `http://127.0.0.1:8000`입니다. 다른 앱 주소는 서버의 `ALLOWED_ORIGINS`에 쉼표로 구분해 적습니다. 프로토콜·호스트·포트까지만 적습니다. 개발 서버는 루프백에서만 수신하며 질문이나 키를 기록하지 않습니다.
 
 ## Cloudflare Workers에 배포
 

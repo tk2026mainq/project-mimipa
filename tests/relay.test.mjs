@@ -46,26 +46,31 @@ test('relay rejects missing or malformed facts, excessive question length, decla
   const stream = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(32000)); c.enqueue(new Uint8Array(769)); c.close(); } });
   assert.equal((await createRelay(unreachable)(request({ body: stream }), env)).status, 413);
 });
-test('relay forwards only selected fields and returns model JSON without credentials or thinking blocks', async () => {
-  for (const model of [undefined, 'claude-haiku-4-5']) {
+test('relay sends only selected fields to the configured Gemini model and returns the answer contract', async () => {
+  const chart = { type: 'timeline', factIds: ['f1'], title: '접수 일정' };
+  for (const model of [undefined, 'gemini-3.5-flash']) {
+    const answer = model ? { ...output, chart } : output;
+    let sent;
     const handle = createRelay(async (url, init) => {
-      assert.equal(url, 'https://api.anthropic.com/v1/messages');
-      assert.equal(init.headers['x-api-key'], env.LLM_API_KEY);
-      assert.equal(init.headers['anthropic-version'], '2023-06-01');
-      const body = JSON.parse(init.body);
-      assert.equal(body.system, SYSTEM_PROMPT);
-      assert.equal(body.model, model || 'claude-haiku-5-5');
-      assert.equal(body.temperature, model ? 0 : undefined);
-      assert.equal(body.max_tokens, 600);
-      assert.deepEqual(JSON.parse(body.messages[0].content), payload);
-      return Response.json({ stop_reason: 'end_turn', content: [
-        { type: 'thinking', thinking: 'hidden' }, { type: 'text', text: JSON.stringify(output) }] });
+      sent = { url, init };
+      const parts = [{ text: JSON.stringify({ ...answer, extra: 'omit' }) }];
+      if (model) parts.unshift({ thought: true, text: 'hidden' });
+      return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts } }] });
     });
-    const res = await handle(request({ body: JSON.stringify({ ...payload, system: 'override', model: 'other' }) }), { ...env, LLM_MODEL: model });
-    assert.equal(res.status, 200); assert.deepEqual(await res.json(), output);
+    const body = { ...payload, systemInstruction: 'override', model: 'other', facts: [{ ...payload.facts[0], extra: 'omit' }] };
+    const res = await handle(request({ body: JSON.stringify(body) }), { ...env, LLM_MODEL: model });
+    assert.equal(sent.url, `https://generativelanguage.googleapis.com/v1beta/models/${model || 'gemini-3.5-flash-lite'}:generateContent`);
+    assert.equal(sent.init.method, 'POST');
+    assert.deepEqual(sent.init.headers, { 'x-goog-api-key': env.LLM_API_KEY, 'content-type': 'application/json' });
+    const upstream = JSON.parse(sent.init.body);
+    assert.deepEqual(upstream.systemInstruction, { parts: [{ text: SYSTEM_PROMPT }] });
+    assert.deepEqual(upstream.generationConfig, { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 600 });
+    assert.deepEqual(upstream.contents, [{ role: 'user', parts: [{ text: JSON.stringify({ question: payload.question, pattern: payload.pattern, facts: payload.facts.map(({ id, label, value }) => ({ id, label, value })) }) }] }]);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), answer);
   }
 });
-test('per-IP quota resets after one minute; upstream errors and incomplete generations stay generic', async () => {
+test('per-IP quota resets after one minute and upstream errors stay generic', async () => {
   let clock = 100;
   const handle = createRelay(() => new Response('upstream body', { status: 401 }), () => clock);
   for (let i = 0; i < 10; i++) {
@@ -76,9 +81,24 @@ test('per-IP quota resets after one minute; upstream errors and incomplete gener
   assert.equal((await handle(request({ headers: { 'CF-Connecting-IP': 'another' } }), env)).status, 502);
   clock += 60000;
   assert.equal((await handle(request(), env)).status, 502);
-  for (const upstream of [() => { throw Error(); }, () => Response.json({ stop_reason: 'max_tokens', content: [] }),
-    () => Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'invalid' }] })]) {
-    assert.equal((await createRelay(upstream)(request(), env)).status, 502);
+  assert.equal((await createRelay(() => { throw Error(); })(request(), env)).status, 502);
+});
+test('blocked, empty, incomplete and malformed Gemini generations trigger the generic fallback', async () => {
+  const complete = { finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(output) }] } };
+  for (const message of [
+    { promptFeedback: { blockReason: 'SAFETY' } },
+    { promptFeedback: { blockReason: 'SAFETY' }, candidates: [complete] },
+    { candidates: [] },
+    { candidates: [{ ...complete, finishReason: 'SAFETY' }] },
+    { candidates: [{ ...complete, finishReason: 'MAX_TOKENS' }] },
+    { candidates: [{ finishReason: 'STOP', content: { parts: [] } }] },
+    { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'invalid' }] } }] },
+    { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{}' }] } }] },
+  ]) {
+    const res = await createRelay(() => Response.json(message))(request(), env);
+    assert.equal(res.status, 502);
+    assert.equal(await res.text(), '');
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), origin);
   }
 });
 test('documented system prompt is identical to the one sent upstream', async () => {

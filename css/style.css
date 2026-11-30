@@ -296,3 +296,5 @@ div.advice-facts { padding-inline-start: 0; }
 .advice-chart th, .advice-chart td, .advice-chart tr > th:first-child {
   position: static; min-width: 0; width: auto; padding: .55rem; max-width: none;
 }
+
+.cite{font-size:.7em;color:var(--muted,#667);margin-left:.1em}

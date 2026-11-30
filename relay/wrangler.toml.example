@@ -4,4 +4,4 @@ compatibility_date = "2026-11-30"
 
 [vars]
 ALLOWED_ORIGINS = "https://example.github.io"
-LLM_MODEL = "claude-haiku-5-5"
+LLM_MODEL = "gemini-3.5-flash-lite"

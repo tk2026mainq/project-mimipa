@@ -17,7 +17,7 @@ export function renderAdviceResult(result, generated, pending = false) {
   const facts = result.facts.map(f => `<li>[${escape(f.id)}] ${escape(f.label)} · ${escape(f.value)}
     <small class="meta"> · ${f.source.split(' ').map(url => link(url, '출처')).join(' · ')} · 자료 확인일 ${escape(f.checkedAt)}</small></li>`).join('');
   return `<small class="meta">AI가 공식 자료를 문장으로 엮은 답변입니다</small>
-    <p>${escape(generated.answer)}</p>${result.footer}${result.note ? `<p class="hint">${escape(result.note)}</p>` : ''}${chart}
+    <p>${escape(generated.answer).replace(/\s*\[f(\d+)\]/g, '<sup class="cite" title="근거 $1">$1</sup>')}</p>${result.footer}${result.note ? `<p class="hint">${escape(result.note)}</p>` : ''}${chart}
     <details class="advice-original"><summary>원래 자료 보기</summary>${result.body}<ul>${facts}</ul></details>`;
 }
 
@@ -285,7 +285,6 @@ export function createAdviceScreen(context, catalog, client) {
     html: () => `<section class="advice">
       <header class="page-heading"><h1>AI 조언</h1><p>질문 유형에 맞는 병무청 공식 자료와 확인일을 보여 드립니다. 지원 자격이나 합격 여부는 판정하지 않습니다.</p></header>
       <div class="advice-starter panel">
-        ${RELAY_URL ? '<p class="hint">자연스러운 답변을 위해 질문과 조회 근거를 릴레이를 통해 Anthropic에 보냅니다. 개인정보는 입력하지 마세요.</p>' : ''}
         <h2>예시 질문</h2>
         <div class="advice-chips">${examples.map((example, index) => `<button type="button" class="chip filter-chip" data-example="${index}">${escape(example)}</button>`).join('')}</div>
         <details><summary>질문 유형 직접 선택</summary>${patternMenu()}</details>
@@ -293,7 +292,8 @@ export function createAdviceScreen(context, catalog, client) {
       <ol class="advice-thread" aria-label="질문과 답변" aria-live="polite"></ol>
       <form class="panel advice-form" id="advice-form" autocomplete="off">
         <label class="field-title" for="advice-question">질문 입력</label>
-        <textarea id="advice-question" maxlength="${QUESTION_LIMIT}" required autocomplete="off" placeholder="전공·자격, 특기명 또는 모집 일정에 대해 물어보세요."></textarea>
+        <p class="hint" id="advice-privacy">질문에 이름·연락처 등 개인정보를 적지 마세요.${RELAY_URL ? ' 자연스러운 답변을 위해 질문과 조회 근거를 릴레이를 통해 Google Gemini에 보냅니다.' : ''}</p>
+        <textarea id="advice-question" aria-describedby="advice-privacy" maxlength="${QUESTION_LIMIT}" required autocomplete="off" placeholder="전공·자격, 특기명 또는 모집 일정에 대해 물어보세요."></textarea>
         <button class="button primary" type="submit">질문하기</button>
       </form>
     </section>`,
