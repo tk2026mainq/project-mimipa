@@ -1,0 +1,8 @@
+data/raw
+.env
+.env.*
+!.env.example
+tests
+scripts
+relay/dev-server.mjs
+relay/wrangler.toml.example

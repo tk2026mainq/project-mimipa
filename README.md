@@ -79,6 +79,7 @@ npm test
 - `js/ai.js`, `js/ai-worker.js`, `js/embeddings.js`: 브라우저 명칭 유사도와 질문 분류
 - `js/advice*.js`: 질문 유형·공식 이름 찾기·고정 답변·조언 화면
 - `scripts/fetch-data.mjs`: 수집 또는 캐시 전용 재빌드
+- `docs/08_배포.md` Vercel 배포 방법(키는 Vercel 환경 변수에만)
 - `docs/00_기준문서.md`: 작업 판단 기준
 - `docs/02_데이터형식.md`: 현재 데이터 형식·조회·검증
 - `docs/04_API구성과제공패턴.md`: 공식 정보 답변 원칙
