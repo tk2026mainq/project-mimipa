@@ -313,7 +313,8 @@ nav a.nav-ai::before { content: ""; width: .45rem; height: .45rem; border-radius
 .eyebrow { color: var(--green); letter-spacing: .01em; }
 
 /* 위장무늬 띠: 연한 회색 덩어리를 겹친 SVG. 시안의 카모 배경을 은은하게 옮김 */
-.camo { background-color: #eef1f5; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240' viewBox='0 0 360 240'%3E%3Cpath fill='%23e4e8ef' d='M-10 30c30-25 70-20 95 0s20 50-15 60-60 15-80-10-30-30 0-50z'/%3E%3Cpath fill='%23dde2ea' d='M120 -10c40 5 70 25 60 55s-50 30-75 15-35-30-25-50 15-25 40-20z'/%3E%3Cpath fill='%23e7eaf0' d='M230 40c35-20 90-10 110 20s-10 60-55 55-75-10-80-35 5-30 25-40z'/%3E%3Cpath fill='%23dfe4ec' d='M60 130c30-15 80-5 90 25s-25 55-70 50-60-25-55-45 10-22 35-30z'/%3E%3Cpath fill='%23e5e9f0' d='M200 150c25-20 70-15 85 10s0 50-35 55-65-5-70-30 0-25 20-35z'/%3E%3Cpath fill='%23dce1e9' d='M300 170c20-10 60-5 70 20s-20 45-50 40-40-20-40-35 5-18 20-25z'/%3E%3Cpath fill='%23e2e6ee' d='M150 90c15-10 40-8 45 8s-10 28-28 26-30-10-30-20 3-9 13-14z'/%3E%3C/svg%3E"); background-size: 360px 240px; }
+/* 배경 위장무늬: scripts/make-camo.py로 직접 만든 디지털 픽셀 무늬(저장소 자체 제작, 외부 출처 없음) */
+.camo { background-color: #e9edf3; background-image: url("../assets/camo-digital.svg"); background-size: 288px 288px; image-rendering: pixelated; }
 
 main { position: relative; }
 
@@ -591,12 +592,12 @@ body[data-branch="marine"] .drawer-head { background: #3b2a2a; }
   .mimi { width: 64px; height: 64px; } .mimi-button { width: 64px; height: 64px; }
   .mimi-bubble { max-width: min(260px, 78vw); font-size: .85rem; }
 }
-.page-band { opacity: .5; }
+.page-band { opacity: .55; }
 @media (max-width: 600px) { .profile-summary { flex-direction: column; align-items: stretch; } .profile-summary .button { width: 100%; } .condition-bar .button { width: 100%; } }
 
 /* 시작 화면 */
 body.on-landing .mimi, body.on-landing .mimi-ring { display: none; }
-body.on-landing .page-band { height: 100vh; opacity: .45; }
+body.on-landing .page-band { height: 100vh; opacity: .6; }
 .landing { min-height: calc(100vh - 220px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1rem 0 2rem; }
 .landing-mimi { width: 168px; height: 168px; margin-bottom: .6rem; filter: drop-shadow(0 14px 22px #1b2a4a33); }
 .landing-mimi svg { width: 100%; height: 100%; overflow: visible; }
