@@ -254,42 +254,66 @@ export function createMascot({ onOpen }) {
     }, 180);
   });
 
-  // 스크롤이 멈출 때까지(위치가 두 프레임 연속 같을 때까지, 최대 1.5초) 기다린다.
-  function settled(el) {
+  // 대상이 화면 가운데에 오도록 직접 스크롤하고, 실제 목적지에 도착할 때까지 기다린다.
+  // (예전에는 '위치가 두 프레임 그대로'를 기준으로 했는데, 부드러운 스크롤이 시작되기 전에
+  //  통과해 버려서 미미가 옛 위치로 걸어간 뒤 순간이동하는 원인이 됐다.)
+  function scrollToTarget(el) {
+    const r = el.getBoundingClientRect();
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const top = Math.max(0, Math.min(max, Math.round(scrollY + r.top - (innerHeight - r.height) / 2)));
+    if (Math.abs(top - scrollY) < 2) return Promise.resolve();
+    window.scrollTo({ top, behavior: reduceMotion() ? 'auto' : 'smooth' });
     return new Promise(resolve => {
-      let last = null, same = 0; const start = performance.now();
+      const start = performance.now();
+      let done = false;
+      const finish = () => {
+        if (done) return; done = true;
+        // 시간 안에 도착하지 못했으면(탭이 가려져 애니메이션이 멈춘 경우 등) 즉시 맞춘다.
+        if (Math.abs(scrollY - top) >= 2) window.scrollTo({ top, behavior: 'auto' });
+        resolve();
+      };
       (function check() {
-        const top = el.getBoundingClientRect().top;
-        same = last !== null && Math.abs(top - last) < 0.5 ? same + 1 : 0;
-        last = top;
-        if (same >= 2 || performance.now() - start > 1500) resolve(); else requestAnimationFrame(check);
+        if (done) return;
+        if (Math.abs(scrollY - top) < 2 || performance.now() - start > 1400) finish(); else requestAnimationFrame(check);
       })();
+      setTimeout(finish, 1500);
     });
   }
   const arrived = () => new Promise(r => setTimeout(r, reduceMotion() || !root.classList.contains('walking') ? 0 : 1050));
+  // 대상 옆자리: 오른쪽 → 왼쪽 → 아래 → 위 순서로, 대상과 겹치지 않는 자리를 고른다.
+  function spotFor(r) {
+    const midY = r.top + r.height / 2 - SIZE / 2;
+    if (r.right + 12 + SIZE + MARGIN <= innerWidth) return [r.right + 12, midY];
+    if (r.left - 12 - SIZE >= MARGIN) return [r.left - 12 - SIZE, midY];
+    const x = Math.min(innerWidth - SIZE - MARGIN, Math.max(MARGIN, r.right - SIZE - 8));
+    if (r.bottom + 8 + SIZE + MARGIN <= innerHeight) return [x, r.bottom + 8];
+    return [x, r.top - SIZE - 8];
+  }
   function besideTarget(instant = false) {
-    const r = target.getBoundingClientRect();
-    const right = r.right + SIZE + MARGIN * 2 < innerWidth;
-    place(right ? r.right + 12 : r.left - SIZE - 12, r.top + r.height / 2 - SIZE / 2, instant);
+    const [x, y] = spotFor(target.getBoundingClientRect());
+    // 도착 후 미세 보정은 짧은 거리만 즉시, 멀면 걸어서 간다.
+    const snap = instant && pos && Math.hypot(x - pos.x, y - pos.y) < 16;
+    place(x, y, instant ? snap : false);
   }
   // 안내 중 사용자가 스크롤하면 미미도 대상 옆에 붙어 따라간다(애니메이션 없이 즉시).
   let pinned = false; // 대상 옆에 도착한 뒤에만 스크롤을 따라간다(걷는 중 따라가면 순간이동처럼 보임)
-  function follow() { if (pinned && target && !ring.hidden) besideTarget(true); }
+  function follow() { if (pinned && target && !ring.hidden) { const [x, y] = spotFor(target.getBoundingClientRect()); place(x, y, true); } }
   addEventListener('scroll', () => { if (busy) follow(); }, { passive: true });
 
   // 대상 요소 옆으로 걸어가 테두리로 강조하고 설명한다.
   async function point(el, text, { actions = [], ms = 0 } = {}) {
     if (!el) return;
     hush();
-    el.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
-    await settled(el);
     pinned = false;
+    await scrollToTarget(el);
     target = el; ring.hidden = false; trackRing();
     besideTarget();
     await arrived();
     if (target !== el) return;
-    pinned = true;
     besideTarget(true);
+    await arrived();
+    if (target !== el) return;
+    pinned = true;
     say(text, { actions, ms });
   }
 
