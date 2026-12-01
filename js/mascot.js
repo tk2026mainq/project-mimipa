@@ -50,7 +50,7 @@ export function createMascot({ onOpen }) {
   let homeSpot = null, moved = false; // 사용자가 끌어다 놓은 자리
   try { homeSpot = JSON.parse(sessionStorage.getItem('mimi.spot') || 'null'); } catch { /* ignore */ }
 
-  function land() { root.classList.add('landing'); setTimeout(() => root.classList.remove('landing'), 380); }
+  function land() { root.classList.add('touchdown'); setTimeout(() => root.classList.remove('touchdown'), 380); }
   function place(x, y, instant = false) {
     const prev = pos;
     const maxX = innerWidth - SIZE - MARGIN, maxY = innerHeight - SIZE - MARGIN;

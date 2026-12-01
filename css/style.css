@@ -650,10 +650,10 @@ body:not([data-branch]) .landing-mimi [data-hat="army"], body[data-branch="army"
 .mimi.walking .mimi-foot-l { animation: step .32s ease-in-out infinite; }
 .mimi.walking .mimi-foot-r { animation: step .32s ease-in-out infinite .16s; }
 @keyframes step { 50% { transform: translateY(-2.5px); } }
-.mimi.landing .mimi-body-g { animation: land .38s ease-out; }
-@keyframes land { 30% { transform: scale(1.1, .9); } 70% { transform: scale(.97, 1.04); } }
+.mimi.touchdown .mimi-body-g { animation: mimi-touchdown .38s ease-out; }
+@keyframes mimi-touchdown { 30% { transform: scale(1.1, .9); } 70% { transform: scale(.97, 1.04); } }
 .mimi-button:active .mimi-body-g { transform: scale(.94); }
-@media (prefers-reduced-motion: reduce) { .mimi.walking .mimi-foot-l, .mimi.walking .mimi-foot-r, .mimi.landing .mimi-body-g, [data-mood="sleepy"] .mimi-zzz { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mimi.walking .mimi-foot-l, .mimi.walking .mimi-foot-r, .mimi.touchdown .mimi-body-g, [data-mood="sleepy"] .mimi-zzz { animation: none; } }
 
 /* 미미가 말로 알려 주므로 화면 아래 토스트는 낭독기용으로만 남긴다 */
 body.has-mimi .toast:not(:empty) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
