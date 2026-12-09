@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createSimilarityClient } from '../js/ai.js';
 import { createExampleScorer } from '../js/embeddings.js';
-import { PATTERNS, PATTERN_EXAMPLES, adviceCatalog, choosePattern, findBranches, findNamedSlots, findSpecialties } from '../js/advice.js';
-import { buildAdviceAnswer } from '../js/advice-answers.js';
+import { PATTERNS, PATTERN_EXAMPLES, adviceCatalog, choosePattern, findBranches, findNamedSlots, findSpecialties, keywordPattern } from '../js/advice.js';
+import { buildAdviceAnswer, buildAdviceResult } from '../js/advice-answers.js';
 import { createDataStore } from '../js/data.js';
 import { createCatalog, FALLBACK } from '../js/logic.js';
 import { condition, conditionBadges, rawConditions, URLS } from '../js/view.js';
@@ -155,6 +155,21 @@ test('all data fallbacks preserve the exact documented message and source footer
   const partial = await compile('P04', { targets: [ai, unknown] }, { ...context, store: { async specialtyNames() { throw Error('offline'); } } });
   assert(partial.includes('일부 연결 자료를 불러오지 못했습니다'));
   assert(partial.includes('특기 비교표'));
+});
+
+test('P08 directs status questions to the detail panel and official menu without fetching or quoting figures', async t => {
+  for (const question of ['지금 경쟁률이 몇 대 일이야?', '최근 접수현황은 어디서 봐?', '지원율은 얼마야?', '접수 인원을 알려줘']) {
+    assert.equal(keywordPattern(question), 'P08', question);
+  }
+  const fetch = t.mock.method(globalThis, 'fetch', () => { throw Error('unexpected fetch'); });
+  const { body, footer, facts } = await buildAdviceResult('P08', { targets: [ai] }, {});
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.deepEqual(facts, []);
+  assert.doesNotMatch(body, /\d/);
+  for (const expected of ['최근 접수현황', '모집인원·접수인원·지원율', '병무청 자료 원문', '합격 확률을 뜻하지 않습니다', '최신 값은 병무청 군지원 메뉴']) {
+    assert(body.includes(expected), expected);
+  }
+  assert.match(footer, /menuNo=22041/);
 });
 
 test('P08–P12 only provide official page links and the exact reasons from section 4', async () => {
