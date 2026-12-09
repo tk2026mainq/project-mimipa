@@ -73,8 +73,15 @@ function fallbackResult(pattern, { branch, targets = [] }, { d1, manifest }) {
   ) };
 }
 
-export function adviceFallback(...args) {
-  const { body, footer } = fallbackResult(...args);
+export function adviceFallback(pattern, slots, context) {
+  if (pattern === 'P13') {
+    return paragraph('프로필에 담은 전공·자격·면허와 연결된 특기를 집계하지 못했습니다.') +
+      officialLinks([pages.search]) + endSources(
+        source(context.manifest.meta, '4개 군 · 프로필 연결 집계'),
+        source(context.d1.meta, '모집구분·접수 일정 · 자료 내 최신 회차')
+      );
+  }
+  const { body, footer } = fallbackResult(pattern, slots, context);
   return body + footer;
 }
 

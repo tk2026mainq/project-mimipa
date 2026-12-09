@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { createSimilarityClient } from '../js/ai.js';
 import { createExampleScorer } from '../js/embeddings.js';
 import { PATTERNS, PATTERN_EXAMPLES, adviceCatalog, choosePattern, findBranches, findNamedSlots, findSpecialties } from '../js/advice.js';
-import { buildAdviceAnswer } from '../js/advice-answers.js';
+import { adviceFallback, buildAdviceAnswer } from '../js/advice-answers.js';
+import { buildProfileInsight } from '../js/insight.js';
 import { createDataStore } from '../js/data.js';
 import { createCatalog, FALLBACK } from '../js/logic.js';
 import { condition, conditionBadges, rawConditions, URLS } from '../js/view.js';
@@ -155,6 +156,22 @@ test('all data fallbacks preserve the exact documented message and source footer
   const partial = await compile('P04', { targets: [ai, unknown] }, { ...context, store: { async specialtyNames() { throw Error('offline'); } } });
   assert(partial.includes('일부 연결 자료를 불러오지 못했습니다'));
   assert(partial.includes('특기 비교표'));
+});
+
+test('P13 preserves sources on a failed profile lookup and can retry the same selection', async () => {
+  const profile = { branch: '육군', selected: [{ type: '전공', name: '컴퓨터공학' }] };
+  let requests = 0;
+  const inputs = { ...context, store: createDataStore(path => {
+    if (++requests === 1) throw new Error('조회 실패');
+    return load(path);
+  }) };
+  await assert.rejects(buildProfileInsight(profile, inputs), /조회 실패/);
+  const fallback = adviceFallback('P13', { profile }, inputs);
+  for (const expected of ['집계하지 못했습니다', URLS.search, URLS.d2, URLS.d1, '2026년 11월 30일']) assert(fallback.includes(expected));
+  hasFooter(fallback);
+  const answer = await buildProfileInsight(profile, inputs);
+  assert.match(answer.body, /컴퓨터공학/);
+  assert.match(answer.insight, /육군 특기는 83개/);
 });
 
 test('P08–P12 only provide official page links and the exact reasons from section 4', async () => {
