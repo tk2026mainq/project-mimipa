@@ -32,6 +32,17 @@ function saveProfile() {
   updateProfileCount();
   mascot?.setBranch(conditions.branch, true);
 }
+// 다른 탭에서 프로필을 바꾸거나 비우면 이 탭도 따라간다(비교함과 같은 방식).
+function syncProfile() {
+  const before = JSON.stringify([conditions.branch, conditions.selected]);
+  const branch = conditions.branch;
+  conditions.branch = '육군'; conditions.selected = []; profileSavedAt = '';
+  readProfile();
+  if (JSON.stringify([conditions.branch, conditions.selected]) === before) return;
+  if (conditions.branch !== branch) { conditions.recruitment = ''; conditions.joinedOnly = false; }
+  changedConditions(); updateProfileCount(); mascot?.setBranch(conditions.branch);
+  render(false);
+}
 function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /* ignore */ } profileSavedAt = ''; updateProfileCount(); mascot?.setBranch('육군'); }
 function updateProfileCount() { const node = document.querySelector('#profile-count'); if (node) { node.textContent = conditions.selected.length; node.hidden = !conditions.selected.length; } }
 export const currentProfile = () => ({ branch: conditions.branch, selected: [...conditions.selected] });
@@ -383,7 +394,8 @@ function addName(index) {
   if (!conditions.selected.some(s => selectionKey(s) === selectionKey(selection))) conditions.selected.push(selection);
   changedConditions(); saveProfile(); render(false); document.querySelector('#name-search').focus();
   announce(`${name}을(를) 프로필에 담았어요. 지금 ${conditions.selected.length}개예요.`);
-  const added = [...document.querySelectorAll('.cart-group li')].find(li => li.textContent.includes(name));
+  // 이름이 다른 이름에 포함되는 경우(예: 공학 ⊂ 컴퓨터공학)에도 방금 담은 항목 옆에서 반응하도록 정확히 비교한다.
+  const added = [...document.querySelectorAll('.cart-group li')].find(li => li.querySelector('span')?.textContent === name);
   mascot?.react(added, conditions.selected.length === 1 ? `${name} 담기 완료! 하나 더 담아도 좋아요.` : `${name}까지 ${conditions.selected.length}개! 다 담았으면 아래 버튼으로 특기를 찾아요.`);
 }
 main.addEventListener('input', event => {
@@ -572,7 +584,8 @@ drawer.addEventListener('click', event => {
   const offer = box._offers[i];
   const item = box.querySelector(`[data-offer="${i}"]`);
   if (accept && offer) {
-    if (offer.kind === 'branch') { conditions.branch = offer.value; conditions.recruitment = ''; }
+    // 특기 찾기 화면에서 군을 바꿀 때와 똑같이 군별 세부 필터를 초기화한다.
+    if (offer.kind === 'branch') { conditions.branch = offer.value; conditions.recruitment = ''; conditions.joinedOnly = false; }
     else if (!conditions.selected.some(s => selectionKey(s) === selectionKey(offer.value))) conditions.selected.push({ ...offer.value });
     changedConditions(); saveProfile();
     render(false);
@@ -613,7 +626,10 @@ async function start() {
     mascot.setIdleLine(() => { const key = routeKey(); return key && TIPS[key] ? TIPS[key]() : ''; });
     render(false); routeTip();
     window.addEventListener('hashchange', () => { render(); routeTip(); });
-    window.addEventListener('storage', event => { if (event.key === storageKey || event.key === null) { compared = readCompare(); if (location.hash === '#/compare') render(false); else updateCompare(); } });
+    window.addEventListener('storage', event => {
+      if (event.key === storageKey || event.key === null) { compared = readCompare(); if (location.hash === '#/compare') render(false); else updateCompare(); }
+      if (event.key === profileKey || event.key === null) syncProfile();
+    });
   } catch {
     main.innerHTML = `<section class="empty panel" role="alert"><h1>공식 자료를 불러오지 못했습니다</h1><p>정적 서버와 연결 상태를 확인한 뒤 다시 시도해 주세요. 지원 가능 여부를 판단할 수 없습니다.</p>${source({ source: URLS.d1 }, '조회 실패 · 확인 불가')}${source({ source: URLS.d2 }, '조회 실패 · 확인 불가')}<button class="button primary" data-reload>다시 불러오기</button></section>`;
     main.querySelector('[data-reload]').addEventListener('click', () => location.reload());
