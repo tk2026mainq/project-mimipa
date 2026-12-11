@@ -21,6 +21,7 @@ const SVG = `<svg viewBox="0 0 64 64" aria-hidden="true" class="mimi-svg">
     <circle class="mimi-cheek" cx="20" cy="45" r="2.6"/><circle class="mimi-cheek" cx="44" cy="45" r="2.6"/>
     <path class="mimi-mouth" d="M28 46q4 3.5 8 0"/>
     <ellipse class="mimi-mouth-o" cx="32" cy="47" rx="2.2" ry="2.6"/>
+    <g class="mimi-mouth-talk"><path d="M28.2 45.6Q32 44.8 35.8 45.6Q35.4 50.2 32 50.2Q28.6 50.2 28.2 45.6Z"/><ellipse class="mimi-tongue" cx="32" cy="48.9" rx="2" ry="1.05"/></g>
     <rect class="mimi-foot mimi-foot-l" x="19" y="53" width="9" height="5" rx="2.5"/><rect class="mimi-foot mimi-foot-r" x="36" y="53" width="9" height="5" rx="2.5"/>
     <text class="mimi-zzz" x="52" y="22">z</text>
     ${Object.values(HATS).join('')}
@@ -83,23 +84,38 @@ export function createMascot({ onOpen }) {
     place(x, y, instant);
   }
 
+  // 글자는 한 번에 여러 자씩, 문장 길이와 상관없이 0.5초 안에 다 나오게 한다(예전엔 22ms에 한 자라 긴 문장이 1~2초 걸림).
+  const TYPE_TICK_MS = 15, TYPE_MAX_TICKS = 30;
+  let talkTimer;
+  function talk(msLong) {
+    // 말하는 동안 입을 여닫는다(모양 두 개를 번갈아 보이기만 하고 늘이지 않는다). 새 말이 시작되면 처음부터 다시.
+    clearTimeout(talkTimer);
+    root.classList.remove('talking'); void root.offsetWidth; root.classList.add('talking');
+    talkTimer = setTimeout(() => root.classList.remove('talking'), Math.max(600, Math.min(1500, msLong)));
+  }
   function say(text, { actions = [], ms = 6000, typing = true } = {}) {
     clearTimeout(bubbleTimer);
     const p = bubble.querySelector('p');
     clearInterval(typeTimer);
+    let typeMs = 0;
     if (!typing || reduceMotion() || text.length > 80) { p.textContent = text; p.removeAttribute('aria-label'); }
     else {
       // 한 글자씩 나타나는 효과. 화면 낭독기는 완성된 문장을 읽도록 aria-label에 전체를 둔다.
       p.textContent = ''; p.setAttribute('aria-label', text);
+      const chars = [...text], step = Math.max(1, Math.ceil(chars.length / TYPE_MAX_TICKS));
+      typeMs = Math.ceil(chars.length / step) * TYPE_TICK_MS;
       let i = 0;
-      typeTimer = setInterval(() => { p.textContent = text.slice(0, ++i); if (i >= text.length) { clearInterval(typeTimer); p.removeAttribute('aria-label'); } }, 22);
+      typeTimer = setInterval(() => {
+        i = Math.min(chars.length, i + step);
+        p.textContent = chars.slice(0, i).join('');
+        if (i >= chars.length) { clearInterval(typeTimer); p.removeAttribute('aria-label'); }
+      }, TYPE_TICK_MS);
     }
     bubble.querySelector('.mimi-actions').innerHTML = actions.map((a, i) =>
       `<button type="button" class="button ${i ? 'secondary' : 'primary'} mimi-action" data-i="${i}">${escape(a.label)}</button>`).join('');
     bubble._actions = actions;
     bubble.hidden = false;
-    root.classList.add('talking');
-    setTimeout(() => root.classList.remove('talking'), 1400);
+    talk(typeMs + 450);
     if (!actions.length && ms) bubbleTimer = setTimeout(hush, ms);
   }
   function hush() { bubble.hidden = true; bubble._actions = []; clearInterval(typeTimer); }
@@ -328,6 +344,8 @@ export function createMascot({ onOpen }) {
     const seq = ++pointSeq;
     hush();
     pinned = false;
+    // 안내 중에는 "다음"을 누르자마자 다음 설명을 띄운다. 미미는 말풍선을 단 채 대상 옆으로 걸어간다.
+    if (busy) say(text, { actions, ms, typing: false });
     await scrollToTarget(el);
     if (seq !== pointSeq) return false;
     target = el; targetSelector = selector; ring.hidden = false; trackRing();
@@ -338,8 +356,7 @@ export function createMascot({ onOpen }) {
     await arrived();
     if (seq !== pointSeq || !target) return false;
     pinned = true;
-    // 안내 중에는 한 글자씩 나타나는 효과 없이 바로 보여 준다.
-    say(text, { actions, ms, typing: !busy });
+    if (!busy) say(text, { actions, ms });
     return true;
   }
   function retarget() {
