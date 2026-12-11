@@ -1,4 +1,4 @@
-import { BRANCHES, FALLBACK, createCatalog, matchPositions, filterCandidates, recruitmentGroups, searchNames, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
+import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
 import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate } from './status.js';
 import { createSimilarityClient } from './ai.js';
@@ -35,9 +35,8 @@ function saveProfile() {
 function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /* ignore */ } profileSavedAt = ''; updateProfileCount(); mascot?.setBranch('육군'); }
 function updateProfileCount() { const node = document.querySelector('#profile-count'); if (node) { node.textContent = conditions.selected.length; node.hidden = !conditions.selected.length; } }
 export const currentProfile = () => ({ branch: conditions.branch, selected: [...conditions.selected] });
-let d1, manifest, report, positions = [], compared = [], namesState, queryState, ai, advice;
+let d1, manifest, report, positions = [], compared = [], namesState, profileQueries, ai, advice;
 let suggestions = [], activeSuggestion = -1, unjoinedOpen = false;
-const evidenceById = new Map();
 const validIds = () => positions.map(p => p.id);
 const queryKey = () => JSON.stringify([conditions.branch, conditions.selected]);
 const aiKey = () => JSON.stringify([queryKey(), conditions.workText.trim(), conditions.aiEnabled]);
@@ -74,7 +73,7 @@ function updateCompare() {
   });
 }
 function clearAI() { const loading = ai?.status === 'loading'; ai = undefined; if (loading) aiClient.cancel(); }
-function changedConditions() { clearAI(); queryState = undefined; evidenceById.clear(); unjoinedOpen = false; }
+function changedConditions() { clearAI(); unjoinedOpen = false; }
 const caution = () => sourcesBox(d1.meta, manifest.meta);
 
 function ensureNames() {
@@ -87,25 +86,24 @@ function ensureNames() {
     if (isProfile()) render(false);
   }).catch(() => { if (namesState === job) { job.status = 'failed'; if (isProfile()) render(false); } });
 }
-function ensureQuery() {
+function querySettled(branch, query) {
+  if (location.hash !== '#/candidates' || branch !== conditions.branch) {
+    updateEvidence(branch);
+    return;
+  }
+  render(false);
+  if (query.status !== 'ready') return;
+  const n = query.results.length;
   const key = queryKey();
-  if (queryState?.key === key) return;
-  const selected = structuredClone(conditions);
-  const job = queryState = { key, status: 'loading', results: [] };
-  Promise.all(selected.selected.map(s => store.lookup(manifest, selected.branch, s))).then(groups => {
-    if (queryState !== job) return;
-    job.results = matchPositions(positions, { ...selected, recruitment: '' }, groups.flat()); job.status = 'ready';
-    for (const result of job.results) evidenceById.set(result.position.id, result.links);
-    if (location.hash === '#/candidates') {
-      render(false);
-      const n = job.results.length;
-      setTimeout(() => n
-        ? mascot?.react(document.querySelector('.heading-count'), selected.selected.length ? `${selected.branch}에서 ${n}개 찾았어요! 조건 정보가 있는 후보가 먼저 나와요.` : `${selected.branch} 특기 ${n}개예요. 프로필을 담으면 나와 연결된 것만 볼 수 있어요.`)
-        : mascot?.react(document.querySelector('.empty'), '이 조건으로는 연결된 특기를 못 찾았어요. 다른 군이나 프로필 항목을 바꿔 볼까요?'), 300);
-    }
-  }).catch(() => { if (queryState === job) { job.status = 'failed'; if (location.hash === '#/candidates') render(false); } });
+  setTimeout(() => {
+    if (location.hash !== '#/candidates' || queryKey() !== key) return;
+    if (n) mascot?.react(document.querySelector('.heading-count'), conditions.selected.length
+      ? `${branch}에서 ${n}개 찾았어요! 조건 정보가 있는 후보가 먼저 나와요.`
+      : `${branch} 특기 ${n}개예요. 프로필을 담으면 나와 연결된 것만 볼 수 있어요.`);
+    else mascot?.react(document.querySelector('.empty'), '이 조건으로는 연결된 특기를 못 찾았어요. 다른 군이나 프로필 항목을 바꿔 볼까요?');
+  }, 300);
 }
-function ensureAI() {
+function ensureAI(queryState) {
   if (!conditions.aiEnabled || !conditions.workText.trim() || queryState?.status !== 'ready' || !queryState.results.length) return;
   const key = aiKey();
   if (ai?.key === key) return;
@@ -212,7 +210,8 @@ function candidateCard({ position: p, links, aiLabel }) {
     ${sourceFootnote()}</article>`;
 }
 function renderCandidates() {
-  ensureQuery(); ensureAI();
+  const queryState = profileQueries.get(conditions.branch, conditions.selected);
+  ensureAI(queryState);
   const results = ai?.status === 'ready' && ai.key === aiKey() ? blendSimilarity(queryState.results, ai.scores) : queryState.results;
   const visible = filterCandidates(results, conditions);
   const header = `<section class="page-heading compact"><h1>특기 후보 <span class="heading-count">${queryState.status === 'ready' ? `${visible.length}개` : ''}</span></h1><p>${conditions.selected.length ? '고른 전공·자격 중 하나 이상과 연결된 특기예요.' : '선택한 군의 특기 전체예요. 전공·자격을 고르면 관련 후보만 볼 수 있어요.'}</p></section>
@@ -232,6 +231,25 @@ function renderCandidates() {
   const joined = visible.filter(r => r.position.specialty), unjoined = visible.filter(r => !r.position.specialty);
   return header + `<div class="results-layout"><div class="results-main">` + filters + aiStatus() + `${joined.length ? `<div class="candidate-grid">${joined.map(candidateCard).join('')}</div>` : ''}
     ${unjoined.length ? `<details class="unjoined-group" ${unjoinedOpen ? 'open' : ''}><summary>모집 조건 정보와 연결되지 않은 후보 ${unjoined.length}개 보기</summary><p class="hint">전공·자격 연결만 확인된 후보입니다. 지원 불가라는 뜻은 아닙니다.</p><div class="candidate-grid">${unjoined.map(candidateCard).join('')}</div></details>` : ''}</div><aside id="compare-aside" class="compare-aside ${compared.length ? '' : 'is-empty'}" aria-label="비교함 미리보기">${compareAside()}</aside></div>${caution()}`;
+}
+function profileEvidence(p, detailed) {
+  if (!conditions.selected.length) return '<p class="hint">내 프로필에 담은 항목이 없습니다. <a href="#/profile">전공·자격증·면허 담기</a></p>';
+  const query = profileQueries.get(p.군, conditions.selected);
+  if (query.status === 'loading') return '<p class="hint" role="status">프로필 연결 근거를 불러오고 있습니다.</p>';
+  if (query.status === 'failed') return `<p class="hint">프로필 연결 자료를 불러오지 못했습니다.</p><button type="button" class="button secondary" data-evidence-retry="${escape(p.군)}">연결 근거 다시 불러오기</button>`;
+  const links = query.results.find(result => result.position.id === p.id)?.links;
+  if (!links?.length) return `<p class="hint">공식 자료에서 내 프로필과 이 특기의 연결을 찾지 못했습니다.</p>${detailed ? source(manifest.meta, `${p.군} · 선택한 전공·자격·면허 기준`) + official(URLS.requirements, '병무청 지원요건 검색') : ''}`;
+  return detailed ? evidence(links, manifest.meta, p.군) : evidenceSummary(links);
+}
+function evidenceSlot(p, detailed = false) {
+  return `<div data-profile-evidence="${escape(p.id)}" aria-live="polite" tabindex="-1">${profileEvidence(p, detailed)}</div>`;
+}
+function updateEvidence(branch) {
+  // Preserve expanded source details and the comparison table's scroll position.
+  for (const slot of main.querySelectorAll('[data-profile-evidence]')) {
+    const p = positions.find(position => position.id === slot.dataset.profileEvidence);
+    if (p.군 === branch) slot.innerHTML = profileEvidence(p, location.hash.startsWith('#/position/'));
+  }
 }
 const statusRequests = new Map();
 function loadStatus(position) {
@@ -283,7 +301,7 @@ async function fillStatus(panel, position) {
 }
 function renderDetail(p) {
   return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>
-    <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>선택한 전공·자격과의 관계</h2>${evidence(evidenceById.get(p.id), manifest.meta, p.군)}</section>
+    <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>내 프로필과의 연결 근거</h2>${evidenceSlot(p, true)}</section>
     <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">자료 원문 월</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
     <section class="panel detail-panel full-width"><h2>최근 접수현황 <span class="optional">병무청 자료</span></h2><div id="status-content" aria-live="polite"><p>접수현황을 불러오는 중입니다.</p></div></section>
     <section class="panel detail-panel full-width"><h2>모집 조건 원문</h2>${rawConditions(p, d1.meta)}</section>
@@ -293,9 +311,9 @@ function renderCompare() {
   const selected = compared.map(id => positions.find(p => p.id === id));
   const detailHref = p => `#/position/${encodeURIComponent(p.id)}`;
   return `<section class="page-heading"><h1>내 비교함 <span class="heading-count">${selected.length} / ${COMPARE_LIMIT}</span></h1><p>모집 조건과 일정을 나란히 비교해 보세요. 항목별 출처와 전체 원문은 상세 보기에서 확인할 수 있습니다.</p></section>${selected.length
-    ? `<p class="hint">${FALLBACK.compare} 코드와 단위는 확인이 필요합니다. 새로고침 후에는 전공·자격을 다시 선택해 연결 근거를 확인해 주세요.</p>${compareTable(selected, {
+    ? `<p class="hint">전공·자격 연결은 내 프로필을 기준으로 각 군의 자료에서 조회합니다. 코드의 의미와 단위는 병무청 모집 공고에서 확인해 주세요.</p>${compareTable(selected, {
       meta: d1.meta,
-      links: p => evidenceSummary(evidenceById.get(p.id)),
+      links: p => evidenceSlot(p),
       title: p => `<a class="table-title" href="${detailHref(p)}">${escape(p.특기명)}</a>`,
       actions: p => `<div class="compare-actions">${compareButton(p)}<a href="${detailHref(p)}">상세 보기</a>${sourceFootnote()}</div>`,
     })}` : '<section class="empty panel"><h2>아직 담은 후보가 없습니다</h2><p>후보 목록에서 ‘비교에 담기’를 눌러 최대 3개까지 담아 보세요.</p><a class="button primary" href="#/candidates">후보 살펴보기</a></section>'}${caution()}`;
@@ -419,7 +437,13 @@ main.addEventListener('click', event => {
   const add = event.target.closest('[data-add-name]'); if (add) addName(Number(add.dataset.addName));
   const remove = event.target.closest('[data-remove-name]'); if (remove) { conditions.selected.splice(Number(remove.dataset.removeName), 1); changedConditions(); saveProfile(); render(false); document.querySelector('#name-search')?.focus(); }
   if (event.target.closest('[data-names-retry]')) { namesState = undefined; render(false); }
-  if (event.target.closest('[data-query-retry]')) { queryState = undefined; render(false); }
+  if (event.target.closest('[data-query-retry]')) { profileQueries.retry(conditions.branch); render(false); }
+  const retry = event.target.closest('[data-evidence-retry]');
+  if (retry) {
+    retry.closest('[data-profile-evidence]').focus({ preventScroll: true });
+    profileQueries.retry(retry.dataset.evidenceRetry);
+    updateEvidence(retry.dataset.evidenceRetry);
+  }
   if (event.target.closest('[data-ai-stop]')) { clearAI(); ai = { key: aiKey(), status: 'skipped' }; render(false); }
   if (event.target.closest('[data-ai-retry]')) { clearAI(); render(false); }
   const button = event.target.closest('[data-compare]');
@@ -537,7 +561,7 @@ drawer.addEventListener('click', event => {
     if (offer.kind === 'branch') { conditions.branch = offer.value; conditions.recruitment = ''; }
     else if (!conditions.selected.some(s => selectionKey(s) === selectionKey(offer.value))) conditions.selected.push({ ...offer.value });
     changedConditions(); saveProfile();
-    if (isSearch() || isProfile()) render(false);
+    render(false);
     const cta = drawer.querySelector('[data-profile-advice]');
     if (cta) cta.textContent = `내 프로필(${conditions.selected.length}개)로 맞춤 조언 받기`;
     item.innerHTML = `<span>✓ ${offer.kind === 'branch' ? `관심 군을 ${escape(offer.value)}으로 바꿨어요.` : `${escape(offer.value.name)}을(를) 프로필에 담았어요.`}</span>`;
@@ -565,6 +589,7 @@ async function start() {
     [d1, manifest, report] = await Promise.all(['specialties.json', 'eligibility/index.json', 'join-report.json'].map(store.get));
     if (d1.meta.complete !== true || manifest.meta.complete !== true || manifest.version !== 2) throw new Error('완성 사본 필요');
     positions = createCatalog(d1, manifest, report);
+    profileQueries = createProfileQueries(positions, (branch, item) => store.lookup(manifest, branch, item), querySettled);
     advice = createAdviceScreen({ d1, manifest, store, positions, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }), onTour: startTour, onQuestion: question => { suggestFromQuestion(question); } }, adviceCatalog(d1, positions), aiClient);
     readProfile(); updateProfileCount();
     compared = readCompare();

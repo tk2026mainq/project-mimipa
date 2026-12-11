@@ -118,7 +118,7 @@ export function createAdviceScreen(context, catalog, client) {
     const revision = turn.revision;
     transition(turn, 'lookup', '공식 자료에서 답을 찾고 있습니다.');
     try {
-      const result = turn.pattern === 'P13' ? await buildProfileInsight(context.profile(), context) : await buildAdviceResult(turn.pattern, slots, context);
+      const result = turn.pattern === 'P13' ? await buildProfileInsight(slots.profile, context) : await buildAdviceResult(turn.pattern, slots, context);
       if (turn.revision !== revision) return;
       if (!result) throw new Error('empty profile');
       result.pattern = turn.pattern;
@@ -135,7 +135,7 @@ export function createAdviceScreen(context, catalog, client) {
       turn.answer = renderAdviceResult(result, generated, false, attempted);
     } catch {
       if (turn.revision !== revision) return;
-      turn.answer = adviceFallback(turn.pattern, slots, context) + fallbackNote;
+      turn.answer = adviceFallback(turn.pattern, slots, context);
       turn.retry = () => answer(turn, slots);
     }
     transition(turn, 'answer');
@@ -248,7 +248,7 @@ export function createAdviceScreen(context, catalog, client) {
   function profileAdvice() {
     const turn = addTurn('내 프로필에 맞춰 조언해 줘');
     turn.pattern = 'P13';
-    answer(turn);
+    answer(turn, { profile: context.profile() });
     thread.lastElementChild.scrollIntoView({ block: 'nearest' });
   }
 

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createCatalog, matchPositions, searchNames, blendSimilarity, similarityBucket, cosineSimilarity, normalizeCompare, toggleCompare, FALLBACK } from '../js/logic.js';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { createCatalog, createProfileQueries, matchPositions, searchNames, blendSimilarity, similarityBucket, cosineSimilarity, normalizeCompare, toggleCompare, FALLBACK } from '../js/logic.js';
 import { createSimilarityClient } from '../js/ai.js';
 import { createNameScorer } from '../js/embeddings.js';
 import { createDataStore, encodeNames, decodeNames, nameHash } from '../js/data.js';
@@ -41,6 +42,87 @@ test('real lookup for all four branches preserves official selection, OR matchin
     if (recruitment) assert(matchPositions(positions, { branch, selected: [selection], recruitment }, rows).every(r => r.position.모집구분 === recruitment));
     assert.equal(matchPositions(positions, { branch, selected: [{ name: '없는 이름', type: '전공' }] }, rows).length, 0);
   }
+});
+
+test('profile evidence for a mixed-branch comparison matches the exact branch, code, name and selected qualification', async () => {
+  const catalog = [
+    { id: 'army', 군: '육군', 특기코드: '01', 특기명: '기록' },
+    { id: 'navy', 군: '해군', 특기코드: '01', 특기명: '기록' },
+    { id: 'other-name', 군: '육군', 특기코드: '01', 특기명: '행정' },
+    { id: 'other-code', 군: '육군', 특기코드: '02', 특기명: '기록' },
+  ];
+  const major = { type: '전공', name: '문헌정보학' };
+  const license = { type: '자격', name: '정사서' };
+  const armyRow = { branch: '육군', code: '01', specialty: '기록', ...major, relation: '직접' };
+  const navyRow = { branch: '해군', code: '01', specialty: '기록', ...license, relation: '간접' };
+  const otherType = { ...armyRow, code: '02', type: '자격' };
+  const calls = [];
+  const queries = createProfileQueries(catalog, async (branch, selection) => {
+    calls.push([branch, selection.name]);
+    return [armyRow, navyRow, otherType].filter(row => row.name === selection.name);
+  }, () => {});
+  const selected = [major, license];
+  const army = queries.get('육군', selected);
+  const navy = queries.get('해군', selected);
+  assert.equal(queries.get('육군', structuredClone(selected)), army, 'a second card shares the pending branch query');
+  assert.equal(army.status, 'loading');
+  assert.equal(navy.status, 'loading');
+  await nextTurn();
+  assert.equal(army.status, 'ready');
+  assert.equal(navy.status, 'ready');
+  assert.deepEqual(army.results.map(({ position, links }) => [position.id, links]), [['army', [armyRow]]]);
+  assert.deepEqual(navy.results.map(({ position, links }) => [position.id, links]), [['navy', [navyRow]]]);
+  assert.equal(queries.get('해군', structuredClone(selected)), navy);
+  assert.deepEqual(calls.sort(), [['육군', major.name], ['육군', license.name], ['해군', major.name], ['해군', license.name]].sort());
+});
+
+test('an older profile lookup finishing last cannot replace the current branch result or notify the view', async () => {
+  const before = { type: '전공', name: '이전 전공' };
+  const after = { type: '전공', name: '현재 전공' };
+  const position = { id: 'record', 군: '육군', 특기코드: '01', 특기명: '기록' };
+  const row = { branch: '육군', code: '01', specialty: '기록', ...after };
+  let finishOlder;
+  const olderRows = new Promise(resolve => { finishOlder = resolve; });
+  const settled = [];
+  const queries = createProfileQueries([position], async (_branch, selection) =>
+    selection.name === before.name ? olderRows : [row], (branch, job) => settled.push([branch, job]));
+  const old = queries.get('육군', [before]);
+  const current = queries.get('육군', [after]);
+  assert.notEqual(current, old);
+  await nextTurn();
+  finishOlder([{ ...row, ...before }]);
+  await nextTurn();
+  assert.deepEqual(settled, [['육군', current]]);
+  assert.equal(queries.get('육군', [after]), current);
+  assert.equal(current.status, 'ready');
+  assert.deepEqual(current.results[0].links, [row]);
+});
+
+test('retrying a failed comparison branch preserves results already loaded for the other branch', async () => {
+  const selected = [{ type: '전공', name: '문헌정보학' }];
+  const calls = { 육군: 0, 해군: 0 };
+  const position = { id: 'record', 군: '육군', 특기코드: '01', 특기명: '기록' };
+  const row = { ...selected[0], branch: '육군', code: '01', specialty: '기록' };
+  const queries = createProfileQueries([position], async branch => {
+    calls[branch]++;
+    if (branch === '해군' && calls[branch] === 1) throw new Error('offline');
+    return branch === '육군' ? [row] : [];
+  }, () => {});
+  const army = queries.get('육군', selected);
+  const navy = queries.get('해군', selected);
+  await nextTurn();
+  assert.equal(army.status, 'ready');
+  assert.equal(navy.status, 'failed');
+  assert.equal(queries.get('해군', selected), navy, 'rendering a failed query does not trigger another request');
+  queries.retry('해군');
+  const retry = queries.get('해군', selected);
+  assert.notEqual(retry, navy);
+  assert.equal(retry.status, 'loading');
+  await nextTurn();
+  assert.equal(retry.status, 'ready');
+  assert.equal(queries.get('육군', selected), army);
+  assert.deepEqual(army.results[0].links, [row]);
+  assert.deepEqual(calls, { 육군: 1, 해군: 2 });
 });
 
 test('front coding round-trips exact Unicode, punctuation, spaces, and group names', () => {

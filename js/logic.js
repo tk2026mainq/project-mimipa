@@ -43,6 +43,37 @@ export function matchPositions(positions, conditions = {}, rows = []) {
 const relationPriority = result => result.links.some(row => row.relation === '직접') ? 2
   : result.links.some(row => row.relation === '간접') ? 1 : 0;
 
+// Candidate, detail and comparison views share the same exact matches for each branch.
+export function createProfileQueries(positions, lookup, onSettled) {
+  const byBranch = new Map();
+  return {
+    get(branch, selected) {
+      const key = JSON.stringify(selected.map(selectionKey));
+      const cached = byBranch.get(branch);
+      if (cached?.key === key) return cached;
+
+      const query = { key, status: 'loading', results: [] };
+      byBranch.set(branch, query);
+      const selections = selected.map(({ type, name }) => ({ type, name }));
+      async function load() {
+        try {
+          const groups = await Promise.all(selections.map(item => lookup(branch, item)));
+          if (byBranch.get(branch) !== query) return;
+          query.results = matchPositions(positions, { branch, selected: selections }, groups.flat());
+          query.status = 'ready';
+        } catch {
+          if (byBranch.get(branch) !== query) return;
+          query.status = 'failed';
+        }
+        onSettled(branch, query);
+      }
+      load();
+      return query;
+    },
+    retry(branch) { byBranch.delete(branch); },
+  };
+}
+
 // Presentation order only: an exact approved join is never an eligibility judgment.
 export function compareCandidates(a, b) {
   return Number(Boolean(b.position.specialty)) - Number(Boolean(a.position.specialty)) ||
