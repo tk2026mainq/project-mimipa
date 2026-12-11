@@ -287,21 +287,32 @@ export function createMascot({ onOpen }) {
   // 대상 옆자리: 오른쪽 → 왼쪽 → 아래 → 위 순서로, 대상과 겹치지 않는 자리를 고른다.
   function spotFor(r) {
     const midY = r.top + r.height / 2 - SIZE / 2;
-    if (r.right + 12 + SIZE + MARGIN <= innerWidth) return [r.right + 12, midY];
-    if (r.left - 12 - SIZE >= MARGIN) return [r.left - 12 - SIZE, midY];
+    if (r.right + 12 + SIZE + MARGIN <= innerWidth) return [r.right + 12, midY, 'side'];
+    if (r.left - 12 - SIZE >= MARGIN) return [r.left - 12 - SIZE, midY, 'side'];
     const x = Math.min(innerWidth - SIZE - MARGIN, Math.max(MARGIN, r.right - SIZE - 8));
-    if (r.bottom + 8 + SIZE + MARGIN <= innerHeight) return [x, r.bottom + 8];
-    return [x, r.top - SIZE - 8];
+    if (r.bottom + 8 + SIZE + MARGIN <= innerHeight) return [x, r.bottom + 8, 'below'];
+    return [x, r.top - SIZE - 8, 'above'];
   }
   function besideTarget(instant = false) {
-    const [x, y] = spotFor(target.getBoundingClientRect());
+    const [x, y, side] = spotFor(target.getBoundingClientRect());
     // 도착 후 미세 보정은 짧은 거리만 즉시, 멀면 걸어서 간다.
     const snap = instant && pos && Math.hypot(x - pos.x, y - pos.y) < 16;
     place(x, y, instant ? snap : false);
+    bubbleSide(side);
+  }
+  // 좁은 화면에서 미미가 대상 아래에 서면 말풍선도 아래로 내려 강조한 대상을 가리지 않게 한다.
+  function bubbleSide(side) {
+    if (side === 'below' && pos.y + SIZE + 150 <= innerHeight) root.classList.add('bubble-below');
+    else if (side === 'above') root.classList.remove('bubble-below');
   }
   // 안내 중 사용자가 스크롤하면 미미도 대상 옆에 붙어 따라간다(애니메이션 없이 즉시).
   let pinned = false; // 대상 옆에 도착한 뒤에만 스크롤을 따라간다(걷는 중 따라가면 순간이동처럼 보임)
-  function follow() { if (pinned && target && !ring.hidden) { const [x, y] = spotFor(target.getBoundingClientRect()); place(x, y, true); } }
+  function follow() {
+    if (!pinned || !target?.isConnected || ring.hidden) return;
+    const [x, y, side] = spotFor(target.getBoundingClientRect());
+    place(x, y, true);
+    bubbleSide(side);
+  }
   addEventListener('scroll', () => { if (busy) follow(); }, { passive: true });
 
   // 대상 요소 옆으로 걸어가 테두리로 강조하고 설명한다.
@@ -361,9 +372,11 @@ export function createMascot({ onOpen }) {
     cancelTour();
     const seq = ++tourSeq;
     stopWander(); busy = true;
-    const live = steps.filter(s => document.querySelector(s.selector));
+    // 좁은 화면에서 숨겨진 요소(예: 빈 비교함 미리보기)는 크기가 0이라 테두리가 화면 구석에 붙는다. 보이는 것만 안내한다.
+    const shown = selector => { const el = document.querySelector(selector); return el?.getClientRects().length ? el : null; };
+    const live = steps.filter(s => shown(s.selector));
     for (const [i, step] of live.entries()) {
-      const el = document.querySelector(step.selector);
+      const el = shown(step.selector);
       if (!el) continue; // 그사이 화면이 바뀌어 대상이 사라진 단계는 건너뛴다.
       const next = await new Promise(resolve => {
         stepDone = resolve;
