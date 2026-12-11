@@ -1,4 +1,4 @@
-import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
+import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, enterSuggestion, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
 import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate } from './status.js';
 import { createSimilarityClient } from './ai.js';
@@ -371,7 +371,10 @@ function updateSuggestions() {
   const list = document.querySelector('#name-suggestions');
   list.hidden = !suggestions.length;
   list.innerHTML = suggestions.map((name, i) => `<li role="option" id="suggestion-${i}" aria-selected="false" data-add-name="${i}">${escape(name)}</li>`).join('');
-  document.querySelector('#name-status').textContent = suggestions.length ? `공식 이름 ${suggestions.length}개 표시 · 목록에서 선택하세요. 더 구체적으로 입력하면 결과를 좁힐 수 있습니다.` : input.value.trim() ? '일치하는 이름이 없습니다. 임의 입력은 선택되지 않습니다.' : '이름 일부를 입력한 뒤 목록에서 선택하세요.';
+  const quick = enterSuggestion(suggestions, input.value);
+  document.querySelector('#name-status').textContent = suggestions.length
+    ? `공식 이름 ${suggestions.length}개 표시 · ${quick >= 0 ? `Enter를 누르면 ‘${suggestions[quick]}’을(를) 담아요.` : '목록에서 선택하세요. 더 구체적으로 입력하면 결과를 좁힐 수 있습니다.'}`
+    : input.value.trim() ? '일치하는 이름이 없습니다. 임의 입력은 선택되지 않습니다.' : '이름 일부를 입력한 뒤 목록에서 선택하세요.';
 }
 function addName(index) {
   const name = suggestions[index];
@@ -389,7 +392,14 @@ main.addEventListener('input', event => {
 });
 main.addEventListener('keydown', event => {
   if (event.target.id !== 'name-search') return;
-  if (event.key === 'Enter') { event.preventDefault(); if (activeSuggestion >= 0) addName(activeSuggestion); }
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    if (event.isComposing) return; // 한글 조합을 끝내는 Enter는 담기로 쓰지 않는다.
+    // 화살표로 고른 항목이 없으면 입력과 똑같은 이름이나 하나뿐인 후보를 담는다.
+    const index = activeSuggestion >= 0 ? activeSuggestion : enterSuggestion(suggestions, event.target.value);
+    if (index >= 0) addName(index);
+    else if (suggestions.length) announce('후보가 여러 개예요. ↑↓ 키나 마우스로 목록에서 골라 주세요.');
+  }
   if (event.key === 'Escape') { document.querySelector('#name-suggestions').hidden = true; event.target.setAttribute('aria-expanded', 'false'); activeSuggestion = -1; event.target.removeAttribute('aria-activedescendant'); }
   if (['ArrowDown', 'ArrowUp'].includes(event.key) && suggestions.length) {
     event.preventDefault();

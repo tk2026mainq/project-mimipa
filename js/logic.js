@@ -104,6 +104,15 @@ export function searchNames(names, query, selected = [], type = '', limit = 30) 
   return results.sort((a, b) => Number(b === query) - Number(a === query)).slice(0, limit);
 }
 
+// 목록에서 고르지 않고 Enter만 눌렀을 때 담을 후보: 입력과 똑같은 공식 이름, 아니면 후보가 하나뿐일 때 그 이름.
+// 여러 후보 중 하나를 짐작해 고르지 않는다(공식 이름만 담는다는 원칙 유지).
+export function enterSuggestion(suggestions, query) {
+  const typed = query.trim();
+  const exact = suggestions.indexOf(typed);
+  if (exact >= 0) return exact;
+  return suggestions.length === 1 ? 0 : -1;
+}
+
 export function latestSchedules(specialty) {
   const schedules = specialty?.모집일정 ?? [];
   if (!schedules.length) return [];

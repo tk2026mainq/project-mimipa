@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { setImmediate as nextTurn } from 'node:timers/promises';
-import { createCatalog, createProfileQueries, matchPositions, searchNames, blendSimilarity, similarityBucket, cosineSimilarity, normalizeCompare, toggleCompare, FALLBACK } from '../js/logic.js';
+import { createCatalog, createProfileQueries, matchPositions, searchNames, enterSuggestion, blendSimilarity, similarityBucket, cosineSimilarity, normalizeCompare, toggleCompare, FALLBACK } from '../js/logic.js';
 import { createSimilarityClient } from '../js/ai.js';
 import { createNameScorer } from '../js/embeddings.js';
 import { createDataStore, encodeNames, decodeNames, nameHash } from '../js/data.js';
@@ -133,6 +133,11 @@ test('front coding round-trips exact Unicode, punctuation, spaces, and group nam
   assert.deepEqual(searchNames(names, '공학과', [], '전공').slice(0, 1), ['공학과']);
   assert(!searchNames(names, '공학과', [{ name: '공학과', type: '전공' }], '전공').includes('공학과'));
   assert.deepEqual(searchNames(names, ''), []);
+  // Enter만 눌렀을 때: 똑같은 공식 이름 > 하나뿐인 후보 > 담지 않음(짐작 금지)
+  assert.equal(enterSuggestion(['정보처리산업기사', '정보처리기사'], ' 정보처리기사 '), 1);
+  assert.equal(enterSuggestion(['정보처리기사'], '정보처리'), 0);
+  assert.equal(enterSuggestion(['정보처리기사', '정보처리산업기사'], '정보처리'), -1);
+  assert.equal(enterSuggestion([], '없는 이름'), -1);
 });
 
 test('lookup fetches one chunk per name, shares cache and retries failures', async () => {
