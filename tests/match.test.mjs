@@ -133,6 +133,12 @@ test('front coding round-trips exact Unicode, punctuation, spaces, and group nam
   assert.deepEqual(searchNames(names, '공학과', [], '전공').slice(0, 1), ['공학과']);
   assert(!searchNames(names, '공학과', [{ name: '공학과', type: '전공' }], '전공').includes('공학과'));
   assert.deepEqual(searchNames(names, ''), []);
+  // 검색 순서: 똑같은 이름 → 이름 앞부분 일치 → 단어 첫머리 일치 → 중간 포함, 같은 단계는 짧은 이름 먼저
+  assert.deepEqual(searchNames(['건설안전기사', '전기공사기사', '전기기사', '기술지도사(전기전자)'], '전기'),
+    ['전기기사', '전기공사기사', '기술지도사(전기전자)', '건설안전기사']);
+  // '운전'으로 찾으면 자동차 운전면허를 먼저 보여 준다(담기는 값은 공식 이름 그대로)
+  assert.deepEqual(searchNames(['로더운전기능사', '1종보통(수동)', '2종보통(자동)', '철도차량운전면허'], '운전').slice(0, 2), ['1종보통(수동)', '2종보통(자동)']);
+  assert.deepEqual(searchNames(['1종보통(수동)'], '보통'), ['1종보통(수동)']);
   // Enter만 눌렀을 때: 똑같은 공식 이름 > 하나뿐인 후보 > 담지 않음(짐작 금지)
   assert.equal(enterSuggestion(['정보처리산업기사', '정보처리기사'], ' 정보처리기사 '), 1);
   assert.equal(enterSuggestion(['정보처리기사'], '정보처리'), 0);

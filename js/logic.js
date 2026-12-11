@@ -95,13 +95,39 @@ export function recruitmentGroups(results, joinedOnly = false) {
   return [...counts].sort(([a], [b]) => a.localeCompare(b, 'ko'));
 }
 
+// 흔히 쓰는 말로 찾을 때 함께 위로 올릴 공식 이름. 담기는 값은 여전히 공식 이름 그대로다.
+// 예: '운전'·'운전면허'로 찾으면 자동차 운전면허(1종보통 등)가 로더운전기능사보다 먼저 나온다.
+const SEARCH_ALIASES = [[/운전/, /^[12]종(대형|보통|소형|특수)/]];
+
+// 검색 결과 순서: 똑같은 이름 → 흔한 말 별칭 → 이름이 입력으로 시작 → 단어 첫머리에서 일치 → 그 밖의 포함.
+// 같은 단계 안에서는 짧은 이름(대개 더 일반적인 이름)이 먼저, 그다음 가나다순.
+const WORD_BREAK = new Set([' ', '(', '[', '·', '.', ',', '/', '-']);
+function matchRank(name, lower, needle, aliases) {
+  if (name === needle || lower === needle) return 0;
+  if (aliases.some(re => re.test(name))) return 1;
+  if (lower.startsWith(needle)) return 2;
+  for (let at = lower.indexOf(needle); at > 0; at = lower.indexOf(needle, at + 1)) {
+    if (WORD_BREAK.has(lower[at - 1])) return 3;
+  }
+  return 4;
+}
+
 export function searchNames(names, query, selected = [], type = '', limit = 30) {
   // Only autocomplete matching is relaxed; the selected value is always the exact official name.
   const needle = query.trim().toLocaleLowerCase('ko');
   if (!needle) return [];
   const chosen = new Set(selected.filter(s => s.type === type).map(s => s.name));
-  const results = names.filter(name => !chosen.has(name) && name.toLocaleLowerCase('ko').includes(needle));
-  return results.sort((a, b) => Number(b === query) - Number(a === query)).slice(0, limit);
+  const aliases = SEARCH_ALIASES.filter(([trigger]) => trigger.test(needle)).map(([, target]) => target);
+  const results = [];
+  for (const name of names) {
+    if (chosen.has(name)) continue;
+    const lower = name.toLocaleLowerCase('ko');
+    const alias = aliases.some(re => re.test(name));
+    if (!alias && !lower.includes(needle)) continue;
+    results.push({ name, rank: matchRank(name, lower, needle, aliases) });
+  }
+  results.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length || a.name.localeCompare(b.name, 'ko'));
+  return results.slice(0, limit).map(result => result.name);
 }
 
 // 목록에서 고르지 않고 Enter만 눌렀을 때 담을 후보: 입력과 똑같은 공식 이름, 아니면 후보가 하나뿐일 때 그 이름.
