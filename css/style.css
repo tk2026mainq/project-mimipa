@@ -680,3 +680,33 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
   main { padding-bottom: 6.5rem; } /* 오른쪽 아래 미미가 마지막 내용을 가리지 않게 */
   .compare-aside.is-empty { display: none; }
 }
+
+/* ===== 로고·미미 대화창: 나머지 화면(흰 카드, 얇은 선, 파랑 강조)과 같은 결로 맞춤 ===== */
+.brand { gap: .6rem; }
+.brand-symbol { width: 2.35rem; height: 2.35rem; background: none; border-radius: 0; flex: none; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-name { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; color: var(--navy); }
+.brand-caption { border-left: 0; padding-left: 0; margin-top: .1rem; font-size: .72rem; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+
+.assistant-drawer { background: #f7f9fc; border-left: 1px solid var(--line); box-shadow: -8px 0 32px #1b2a4a1a; }
+.drawer-head, body[data-branch] .drawer-head { background: white; color: var(--text); border-bottom: 1px solid var(--line); padding: .7rem .75rem .7rem 1rem; gap: .65rem; }
+.drawer-head strong { color: var(--navy); font-size: 1rem; }
+.drawer-head small { color: var(--muted); font-size: .76rem; }
+.drawer-avatar { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 50%; background-color: var(--green-soft); background-size: 82%; }
+.drawer-close { width: 40px; height: 40px; background: transparent; color: var(--muted); font-size: 1.35rem; border-radius: .55rem; }
+.drawer-close:hover { background: #eef1f6; color: var(--text); }
+.drawer-close:focus-visible { outline: 3px solid #3459e655; outline-offset: 1px; }
+
+.advice-avatar { border-radius: 50%; }
+.advice-bubble, .advice-thread .advice-answer { border-color: #e6eaf2; box-shadow: var(--shadow); }
+.advice-question { background: var(--green); border-radius: 1rem 1rem .3rem 1rem; padding: .6rem .95rem; font-size: .95rem; }
+.drawer-body .advice-bubble .chip { background: #f5f7fb; border-color: #e1e6ef; color: var(--text); font-size: .85rem; }
+.drawer-body .advice-bubble .chip:hover { border-color: var(--green); color: var(--green); background: var(--green-soft); }
+
+/* 입력창: 화면 바닥에 붙은 흰 띠 위에, 다른 입력칸과 같은 모양의 둥근 칸 + 버튼 */
+.drawer-body .advice-composer { margin-inline: -1rem; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: white; box-shadow: none; padding: .7rem .85rem .55rem; gap: .45rem; }
+.drawer-body .advice-composer:focus-within { box-shadow: none; border-color: var(--line); }
+.drawer-body .advice-composer textarea { min-height: 44px; background: #f5f7fb; border: 1px solid #dde3ee; border-radius: .7rem; padding: .62rem .8rem; }
+.drawer-body .advice-composer textarea:focus { background: white; border-color: var(--green); box-shadow: 0 0 0 3px #3459e626; }
+.drawer-body .advice-composer .button { min-height: 44px; padding-inline: 1rem; border-radius: .7rem; }
+.drawer-body .advice-composer .hint { margin: 0 .15rem; font-size: .72rem; line-height: 1.45; }
