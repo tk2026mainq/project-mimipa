@@ -1,0 +1,5 @@
+# 모든 텍스트 파일을 LF 줄바꿈으로 둔다.
+# 윈도우 git의 자동 변환(CRLF)이 data/ JSON의 바이트 수를 바꿔 테스트(snapshots)가 실패하던 것을 막는다.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
