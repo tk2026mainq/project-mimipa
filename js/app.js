@@ -518,7 +518,11 @@ function routeTip() {
   // 후보 목록은 결과가 나오면 개수와 함께 반응하므로 도착 인사는 생략한다.
   if (!mascot || !key || key === 'candidates' || tipped.has(key) || !drawer.hidden) return;
   tipped.add(key);
-  setTimeout(() => mascot.say(TIPS[key](), { actions: TOURS[key] ? [{ label: '화면 안내', run: () => mascot.tour(TOURS[key]) }] : [], ms: 0 }), 600);
+  setTimeout(() => {
+    // 0.6초 사이에 다른 화면으로 옮겼거나 대화창을 열었으면 이전 화면의 인사를 띄우지 않는다.
+    if (routeKey() !== key || !drawer.hidden) return;
+    mascot.say(TIPS[key](), { actions: TOURS[key] ? [{ label: '화면 안내', run: () => routeKey() === key && mascot.tour(TOURS[key]) }] : [], ms: 0 });
+  }, 600);
 }
 // 자동입력 제안: 질문에 나온 군·공식 이름을 찾아 "담을까요?"라고 묻고, 사용자가 누를 때만 프로필에 반영한다.
 const allNames = new Map();
@@ -576,9 +580,10 @@ function startGuided() {
   tipped.add(next === '#/search' ? 'home' : 'profile');
   location.hash = next;
   setTimeout(() => {
-    const steps = TOURS[routeKey()];
+    if (location.hash !== next || !drawer.hidden) return;
     mascot.say(conditions.selected.length ? '좋아요! 담아 둔 프로필로 특기를 찾아볼게요. 화면을 같이 볼까요?' : '먼저 내 전공이나 자격증을 담아 볼게요. 어디에 담는지 보여 드릴게요!', {
-      actions: [{ label: '안내 시작', run: () => mascot.tour(steps) }, { label: '혼자 해 볼게요', run: () => mascot.hush() }], ms: 0,
+      // 누르는 시점의 화면 기준으로 안내한다(그사이 다른 화면으로 옮겼으면 그 화면 안내).
+      actions: [{ label: '안내 시작', run: () => { const steps = TOURS[routeKey()]; if (steps) mascot.tour(steps); } }, { label: '혼자 해 볼게요', run: () => mascot.hush() }], ms: 0,
     });
   }, 500);
 }

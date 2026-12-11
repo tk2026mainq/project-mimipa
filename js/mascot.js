@@ -117,7 +117,8 @@ export function createMascot({ onOpen }) {
 
   bubble.addEventListener('click', event => {
     const action = event.target.closest('.mimi-action');
-    if (event.target.closest('.mimi-bubble-close')) return hush();
+    // 안내 중 ×를 누르면 안내 전체를 끝낸다(말풍선만 닫히고 강조 테두리·안내 상태가 남던 버그).
+    if (event.target.closest('.mimi-bubble-close')) { cancelTour(); return hush(); }
     if (action) { const a = bubble._actions[Number(action.dataset.i)]; hush(); a?.run(); return; }
     onOpen();
   });
@@ -133,7 +134,7 @@ export function createMascot({ onOpen }) {
     if (!drag) return;
     const dx = event.clientX - drag.sx, dy = event.clientY - drag.sy;
     if (!dragged && Math.hypot(dx, dy) < 6) return;
-    if (!dragged) { dragged = true; hush(); clearHighlight(); stopWander(); root.classList.add('held'); mood('surprised', 0); }
+    if (!dragged) { dragged = true; cancelTour(); hush(); clearHighlight(); stopWander(); root.classList.add('held'); mood('surprised', 0); }
     place(drag.ox + dx, drag.oy + dy, true);
   });
   button.addEventListener('pointerup', () => {
@@ -147,7 +148,7 @@ export function createMascot({ onOpen }) {
   });
   button.addEventListener('click', event => {
     if (dragged) { event.preventDefault(); dragged = false; return; }
-    hush(); clearHighlight(); mood('happy', 900); onOpen();
+    cancelTour(); hush(); clearHighlight(); mood('happy', 900); onOpen();
   });
   // 키보드로도 옮길 수 있게: Alt+방향키
   button.addEventListener('keydown', event => {
@@ -156,6 +157,7 @@ export function createMascot({ onOpen }) {
     const step = 40, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
     place(pos.x + d[0], pos.y + d[1]);
     homeSpot = { x: pos.x / innerWidth, y: pos.y / innerHeight };
+    try { sessionStorage.setItem('mimi.spot', JSON.stringify(homeSpot)); } catch { /* ignore */ }
   });
 
   // 눈이 마우스를 따라본다(최대 2px).
@@ -231,9 +233,11 @@ export function createMascot({ onOpen }) {
     });
   }
 
-  function clearHighlight() { ring.hidden = true; target = null; pinned = false; }
+  function clearHighlight() { ring.hidden = true; target = null; targetSelector = ''; pinned = false; }
   function trackRing() {
     if (!target || ring.hidden) return;
+    // 화면이 다시 그려져 대상이 문서에서 빠졌으면 (0,0) 크기로 쪼그라든 테두리를 그리지 않는다.
+    if (!target.isConnected) return;
     const r = target.getBoundingClientRect();
     Object.assign(ring.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
   }
@@ -283,52 +287,111 @@ export function createMascot({ onOpen }) {
   // 대상 옆자리: 오른쪽 → 왼쪽 → 아래 → 위 순서로, 대상과 겹치지 않는 자리를 고른다.
   function spotFor(r) {
     const midY = r.top + r.height / 2 - SIZE / 2;
-    if (r.right + 12 + SIZE + MARGIN <= innerWidth) return [r.right + 12, midY];
-    if (r.left - 12 - SIZE >= MARGIN) return [r.left - 12 - SIZE, midY];
+    if (r.right + 12 + SIZE + MARGIN <= innerWidth) return [r.right + 12, midY, 'side'];
+    if (r.left - 12 - SIZE >= MARGIN) return [r.left - 12 - SIZE, midY, 'side'];
     const x = Math.min(innerWidth - SIZE - MARGIN, Math.max(MARGIN, r.right - SIZE - 8));
-    if (r.bottom + 8 + SIZE + MARGIN <= innerHeight) return [x, r.bottom + 8];
-    return [x, r.top - SIZE - 8];
+    if (r.bottom + 8 + SIZE + MARGIN <= innerHeight) return [x, r.bottom + 8, 'below'];
+    return [x, r.top - SIZE - 8, 'above'];
   }
   function besideTarget(instant = false) {
-    const [x, y] = spotFor(target.getBoundingClientRect());
+    const [x, y, side] = spotFor(target.getBoundingClientRect());
     // 도착 후 미세 보정은 짧은 거리만 즉시, 멀면 걸어서 간다.
     const snap = instant && pos && Math.hypot(x - pos.x, y - pos.y) < 16;
     place(x, y, instant ? snap : false);
+    bubbleSide(side);
+  }
+  // 좁은 화면에서 미미가 대상 아래에 서면 말풍선도 아래로 내려 강조한 대상을 가리지 않게 한다.
+  function bubbleSide(side) {
+    if (side === 'below' && pos.y + SIZE + 150 <= innerHeight) root.classList.add('bubble-below');
+    else if (side === 'above') root.classList.remove('bubble-below');
   }
   // 안내 중 사용자가 스크롤하면 미미도 대상 옆에 붙어 따라간다(애니메이션 없이 즉시).
   let pinned = false; // 대상 옆에 도착한 뒤에만 스크롤을 따라간다(걷는 중 따라가면 순간이동처럼 보임)
-  function follow() { if (pinned && target && !ring.hidden) { const [x, y] = spotFor(target.getBoundingClientRect()); place(x, y, true); } }
+  function follow() {
+    if (!pinned || !target?.isConnected || ring.hidden) return;
+    const [x, y, side] = spotFor(target.getBoundingClientRect());
+    place(x, y, true);
+    bubbleSide(side);
+  }
   addEventListener('scroll', () => { if (busy) follow(); }, { passive: true });
 
   // 대상 요소 옆으로 걸어가 테두리로 강조하고 설명한다.
-  async function point(el, text, { actions = [], ms = 0 } = {}) {
-    if (!el) return;
+  // 대상이 다시 그려지면(main.innerHTML 교체 등) 같은 선택자로 새 요소를 찾아 이어 붙인다.
+  // 안내 중에 이동·취소되면 늦게 끝난 걸음이 테두리나 말풍선을 되살리지 않도록 순번(pointSeq)으로 막는다.
+  let pointSeq = 0, targetSelector = '';
+  async function point(el, text, { actions = [], ms = 0, selector = '' } = {}) {
+    if (!el) return false;
+    const seq = ++pointSeq;
     hush();
     pinned = false;
     await scrollToTarget(el);
-    target = el; ring.hidden = false; trackRing();
+    if (seq !== pointSeq) return false;
+    target = el; targetSelector = selector; ring.hidden = false; trackRing();
     besideTarget();
     await arrived();
-    if (target !== el) return;
+    if (seq !== pointSeq || !target) return false;
     besideTarget(true);
     await arrived();
-    if (target !== el) return;
+    if (seq !== pointSeq || !target) return false;
     pinned = true;
     say(text, { actions, ms });
+    return true;
+  }
+  function retarget() {
+    if (!target || ring.hidden) return;
+    if (!target.isConnected) {
+      const fresh = targetSelector && document.querySelector(targetSelector);
+      if (!fresh) { cancelTour(); return; }
+      target = fresh;
+    }
+    trackRing();
+    if (pinned) follow();
+  }
+  let retargetFrame = 0;
+  const watched = document.querySelector('main');
+  if (watched && 'MutationObserver' in window) {
+    new MutationObserver(() => {
+      if (!target || retargetFrame) return;
+      retargetFrame = requestAnimationFrame(() => { retargetFrame = 0; retarget(); });
+    }).observe(watched, { childList: true, subtree: true });
   }
 
   // 가이드 투어: 단계마다 하이라이트하고 '다음'으로 넘어간다.
+  // 각 단계는 '다음'/'그만 보기' 버튼만 기다리므로, 다른 경로(× 버튼, 미미 누르기, 대화창 열기,
+  // 화면 이동, Esc)로 말풍선이 사라지면 stepDone(false)로 끝내 준다. 그러지 않으면 안내 상태(busy)와
+  // 강조 테두리가 남아 미미가 더는 반응하지 않고 빈 테두리가 다른 화면 위에 떠 있게 된다.
+  let tourSeq = 0, stepDone = null;
+  function endStep(result) { const done = stepDone; stepDone = null; done?.(result); }
+  function cancelTour() {
+    if (!busy && !stepDone) return;
+    pointSeq++;
+    endStep(false);
+    clearHighlight();
+  }
   async function tour(steps) {
+    cancelTour();
+    const seq = ++tourSeq;
     stopWander(); busy = true;
-    const live = steps.filter(s => document.querySelector(s.selector));
+    // 좁은 화면에서 숨겨진 요소(예: 빈 비교함 미리보기)는 크기가 0이라 테두리가 화면 구석에 붙는다. 보이는 것만 안내한다.
+    const shown = selector => { const el = document.querySelector(selector); return el?.getClientRects().length ? el : null; };
+    const live = steps.filter(s => shown(s.selector));
     for (const [i, step] of live.entries()) {
-      const next = await new Promise(resolve => point(document.querySelector(step.selector), step.text, {
-        actions: [{ label: i === live.length - 1 ? '알겠어요' : '다음', run: () => resolve(true) }, { label: '그만 보기', run: () => resolve(false) }],
-      }));
-      if (!next) break;
+      const el = shown(step.selector);
+      if (!el) continue; // 그사이 화면이 바뀌어 대상이 사라진 단계는 건너뛴다.
+      const next = await new Promise(resolve => {
+        stepDone = resolve;
+        point(el, step.text, {
+          selector: step.selector,
+          actions: [{ label: i === live.length - 1 ? '알겠어요' : '다음', run: () => endStep(true) }, { label: '그만 보기', run: () => endStep(false) }],
+        }).then(shown => { if (!shown && stepDone === resolve) endStep(false); });
+      });
+      if (!next || seq !== tourSeq) break;
     }
+    if (seq !== tourSeq) return; // 더 새로운 안내가 시작됐으면 정리는 그쪽에 맡긴다.
     clearHighlight(); hush(); busy = false; moved = false; home(); startWander();
   }
+  addEventListener('hashchange', cancelTour);
+  addEventListener('keydown', event => { if (event.key === 'Escape' && busy) { cancelTour(); hush(); } });
 
   // 한가할 때 정해진 지점(화면 가장자리)만 천천히 오간다. 본문을 가리지 않도록 모서리만 쓴다.
   function startWander() {
@@ -358,7 +421,8 @@ export function createMascot({ onOpen }) {
     setBranch, say, hush, point, tour, home, clearHighlight, react, mood,
     setIdleLine(fn) { idleLine = fn; },
     branchLine: branch => LINES[BRANCH_KEY[branch] ?? 'army'],
-    setOpen(open) { button.setAttribute('aria-expanded', String(open)); root.classList.toggle('docked', open); if (open) { clearHighlight(); hush(); } },
+    setOpen(open) { button.setAttribute('aria-expanded', String(open)); root.classList.toggle('docked', open); if (open) { cancelTour(); clearHighlight(); hush(); } },
+    cancelTour,
     get busy() { return busy; },
   };
 }
