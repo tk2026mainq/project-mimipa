@@ -487,6 +487,7 @@ main, .site-footer { position: relative; z-index: 1; }
 /* ===== 마스코트 미미 ===== */
 .mimi { position: fixed; left: 0; top: 0; z-index: 40; width: 80px; height: 80px; transition: transform 1.1s cubic-bezier(.45,.05,.3,1); }
 .mimi.instant { transition: none; }
+.mimi.quick { transition-duration: .45s; } /* 화면 안내 중에는 빠르게 걷는다(js/mascot.js QUICK_WALK_MS) */
 .mimi-button { width: 80px; height: 80px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 6px 10px #1b2a4a40); }
 .mimi-button:focus-visible { outline: 3px solid #b2670e; outline-offset: 2px; border-radius: 1rem; }
 .mimi-svg { width: 100%; height: 100%; overflow: visible; }

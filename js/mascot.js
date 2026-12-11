@@ -48,6 +48,9 @@ export function createMascot({ onOpen }) {
 
   let reactSeq = 0, lastScrollAt = 0, typeTimer, bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
   let homeSpot = null, moved = false; // 사용자가 끌어다 놓은 자리
+  // 걷는 시간. 평소엔 느긋하게, 화면 안내(투어) 중에는 빠르게 움직여 기다리는 느낌을 줄인다(CSS .mimi.quick과 맞춤).
+  const WALK_MS = 1050, QUICK_WALK_MS = 450;
+  let walkMs = WALK_MS;
   try { homeSpot = JSON.parse(sessionStorage.getItem('mimi.spot') || 'null'); } catch { /* ignore */ }
 
   function land() { root.classList.add('touchdown'); setTimeout(() => root.classList.remove('touchdown'), 380); }
@@ -67,7 +70,7 @@ export function createMascot({ onOpen }) {
       root.classList.toggle('face-left', pos.x < prev.x);
       root.classList.add('walking');
       clearTimeout(place.timer);
-      place.timer = setTimeout(() => { root.classList.remove('walking'); land(); }, 1050);
+      place.timer = setTimeout(() => { root.classList.remove('walking'); land(); }, walkMs);
     }
   }
   const corners = () => [
@@ -80,11 +83,11 @@ export function createMascot({ onOpen }) {
     place(x, y, instant);
   }
 
-  function say(text, { actions = [], ms = 6000 } = {}) {
+  function say(text, { actions = [], ms = 6000, typing = true } = {}) {
     clearTimeout(bubbleTimer);
     const p = bubble.querySelector('p');
     clearInterval(typeTimer);
-    if (reduceMotion() || text.length > 80) p.textContent = text;
+    if (!typing || reduceMotion() || text.length > 80) { p.textContent = text; p.removeAttribute('aria-label'); }
     else {
       // 한 글자씩 나타나는 효과. 화면 낭독기는 완성된 문장을 읽도록 aria-label에 전체를 둔다.
       p.textContent = ''; p.setAttribute('aria-label', text);
@@ -267,6 +270,7 @@ export function createMascot({ onOpen }) {
     const top = Math.max(0, Math.min(max, Math.round(scrollY + r.top - (innerHeight - r.height) / 2)));
     if (Math.abs(top - scrollY) < 2) return Promise.resolve();
     window.scrollTo({ top, behavior: reduceMotion() ? 'auto' : 'smooth' });
+    const limit = busy ? 700 : 1400; // 안내 중에는 스크롤을 오래 기다리지 않는다.
     return new Promise(resolve => {
       const start = performance.now();
       let done = false;
@@ -278,12 +282,12 @@ export function createMascot({ onOpen }) {
       };
       (function check() {
         if (done) return;
-        if (Math.abs(scrollY - top) < 2 || performance.now() - start > 1400) finish(); else requestAnimationFrame(check);
+        if (Math.abs(scrollY - top) < 2 || performance.now() - start > limit) finish(); else requestAnimationFrame(check);
       })();
-      setTimeout(finish, 1500);
+      setTimeout(finish, limit + 100);
     });
   }
-  const arrived = () => new Promise(r => setTimeout(r, reduceMotion() || !root.classList.contains('walking') ? 0 : 1050));
+  const arrived = () => new Promise(r => setTimeout(r, reduceMotion() || !root.classList.contains('walking') ? 0 : walkMs));
   // 대상 옆자리: 오른쪽 → 왼쪽 → 아래 → 위 순서로, 대상과 겹치지 않는 자리를 고른다.
   function spotFor(r) {
     const midY = r.top + r.height / 2 - SIZE / 2;
@@ -334,7 +338,8 @@ export function createMascot({ onOpen }) {
     await arrived();
     if (seq !== pointSeq || !target) return false;
     pinned = true;
-    say(text, { actions, ms });
+    // 안내 중에는 한 글자씩 나타나는 효과 없이 바로 보여 준다.
+    say(text, { actions, ms, typing: !busy });
     return true;
   }
   function retarget() {
@@ -372,6 +377,7 @@ export function createMascot({ onOpen }) {
     cancelTour();
     const seq = ++tourSeq;
     stopWander(); busy = true;
+    walkMs = QUICK_WALK_MS; root.classList.add('quick');
     // 좁은 화면에서 숨겨진 요소(예: 빈 비교함 미리보기)는 크기가 0이라 테두리가 화면 구석에 붙는다. 보이는 것만 안내한다.
     const shown = selector => { const el = document.querySelector(selector); return el?.getClientRects().length ? el : null; };
     const live = steps.filter(s => shown(s.selector));
@@ -388,7 +394,10 @@ export function createMascot({ onOpen }) {
       if (!next || seq !== tourSeq) break;
     }
     if (seq !== tourSeq) return; // 더 새로운 안내가 시작됐으면 정리는 그쪽에 맡긴다.
-    clearHighlight(); hush(); busy = false; moved = false; home(); startWander();
+    clearHighlight(); hush(); busy = false; moved = false; home();
+    // 제자리로 돌아가는 걸음까지 빠르게 마친 뒤 평소 속도로 되돌린다.
+    setTimeout(() => { if (!busy) { walkMs = WALK_MS; root.classList.remove('quick'); } }, QUICK_WALK_MS + 50);
+    startWander();
   }
   addEventListener('hashchange', cancelTour);
   addEventListener('keydown', event => { if (event.key === 'Escape' && busy) { cancelTour(); hush(); } });
