@@ -1,10 +1,11 @@
 import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
+import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate } from './status.js';
 import { createSimilarityClient } from './ai.js';
 import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
 import { createMascot, mimiSvg } from './mascot.js';
-import { escape, URLS, official, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
+import { escape, URLS, link, official, raw, dateMarkup, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
 
 const main = document.querySelector('#main');
 const store = createDataStore();
@@ -250,12 +251,59 @@ function updateEvidence(branch) {
     if (p.군 === branch) slot.innerHTML = profileEvidence(p, location.hash.startsWith('#/position/'));
   }
 }
-function renderDetail(id) {
-  const p = positions.find(p => p.id === id);
-  if (!p) return notFound();
+const statusRequests = new Map();
+function loadStatus(position) {
+  const query = new URLSearchParams({ 군: position.군, 특기코드: position.특기코드, 특기명: position.특기명 }).toString();
+  const cached = statusRequests.get(query);
+  if (cached && Date.now() < cached.expires) return cached.promise;
+  // 같은 특기의 진행 중인 요청을 공유하고, 성공한 응답을 받은 시점부터 5분간 재사용한다.
+  const entry = { expires: Infinity };
+  entry.promise = fetch(`/api/status?${query}`).then(async response => {
+    if (!response.ok) throw new Error('접수현황 조회 실패');
+    const data = await response.json();
+    if (data?.ok !== true || data.confirmed !== true || !Array.isArray(data.rows)) throw new Error('접수현황 응답 오류');
+    entry.expires = Date.now() + 5 * 60_000;
+    return data;
+  }).catch(() => {
+    statusRequests.delete(query);
+    return null;
+  });
+  statusRequests.set(query, entry);
+  return entry.promise;
+}
+const seoulDate = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+function statusPeriod(row, today) {
+  const phase = getStatusPhase(row, today);
+  const badge = phase === '접수 중' ? 'badge verified' : phase === '마감' ? 'badge neutral' : 'badge';
+  return `${raw(formatStatusDate(row.접수시작))} ~ ${raw(formatStatusDate(row.접수종료))}${phase ? ` <span class="${badge}">${escape(phase)}</span>` : ''}`;
+}
+function statusMarkup(data) {
+  const menu = link(STATUS_PAGE, '병무청 군지원 메뉴');
+  if (data?.confirmed !== true) return `<p>현재 지원현황을 확인하지 못했습니다. 병무청 군지원 메뉴에서 확인해 주세요.</p>${menu}`;
+  const rows = data.rows;
+  if (!rows.length) return `<p>이 특기의 접수현황 자료를 찾지 못했습니다. 취업맞춤 특기병이거나 병무청 자료의 특기 이름·코드가 다를 수 있습니다.</p>${menu}`;
+  const { year, month, day } = Object.fromEntries(seoulDate.formatToParts(new Date()).map(part => [part.type, part.value]));
+  const today = `${year}${month}${day}`;
+  const fields = ['모집분야', '입영부대', '입영월', ...COUNT_FIELDS];
+  return `<div class="table-scroll status-table" role="region" aria-label="회차별 접수현황" tabindex="0"><table>
+    <caption class="sr-only">회차별 모집인원과 접수현황</caption>
+    <thead><tr><th scope="col">년도·회차</th><th scope="col">접수기간</th>${fields.map(field => `<th scope="col">${field}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row => `<tr><th scope="row">${raw(row.년도)} · ${raw(row.회차)}</th><td>${statusPeriod(row, today)}</td>${fields.map(field => `<td>${raw(row[field])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="meta">조회 시각(한국시간) ${dateMarkup(data.fetchedAt, true)} · 출처 ${link(STATUS_SOURCE, '병무청 모집병 군지원 접수현황')} · ${menu}</p>
+    <p class="hint">지원율은 병무청 자료 원문 값이며 합격 가능성을 뜻하지 않습니다. 자료에는 마감된 회차도 포함되며, 최근 3개 회차만 표시합니다.</p>`;
+}
+async function fillStatus(panel, position) {
+  const route = location.hash;
+  const data = await loadStatus(position);
+  if (panel.isConnected && location.hash === route) panel.innerHTML = statusMarkup(data);
+}
+function renderDetail(p) {
   return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>
     <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>내 프로필과의 연결 근거</h2>${evidenceSlot(p, true)}</section>
     <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">자료 원문 월</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
+    <section class="panel detail-panel full-width"><h2>최근 접수현황 <span class="optional">병무청 자료</span></h2><div id="status-content" aria-live="polite"><p>접수현황을 불러오는 중입니다.</p></div></section>
     <section class="panel detail-panel full-width"><h2>모집 조건 원문</h2>${rawConditions(p, d1.meta)}</section>
     <section class="panel detail-panel full-width"><h2>업무 설명</h2><p>${FALLBACK.work}</p>${official(URLS.mma, '병무청 홈페이지 · 군별 모집안내에서 특기명 확인')}</section></div>${caution()}`;
 }
@@ -296,7 +344,9 @@ function render(focus = true) {
   else if (location.hash === '#/compare') { main.innerHTML = renderCompare(); active = 'compare'; }
   else if (location.hash.startsWith('#/position/')) {
     let id; try { id = decodeURIComponent(location.hash.slice('#/position/'.length)); } catch { /* invalid URL */ }
-    main.innerHTML = renderDetail(id);
+    const p = positions.find(p => p.id === id);
+    main.innerHTML = p ? renderDetail(p) : notFound();
+    if (p) fillStatus(main.querySelector('#status-content'), p);
   } else main.innerHTML = notFound();
   document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === active ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   updateCompare();

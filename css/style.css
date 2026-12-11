@@ -219,9 +219,10 @@ summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
 .unjoined-card .match-reasons { background: #eceff6; }
 .unjoined-card .card-actions .primary { background: white; color: var(--green); border-color: #c3cff5; }
 .official-link { margin-block: .6rem; }
-.detail-grid { display: grid; gap: 1.25rem; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .detail-identity { margin: .6rem 0 1.1rem; }
 .detail-panel h3 { margin: 1rem 0 .6rem; }
+.status-table th, .status-table td { min-width: 6rem; padding: .75rem; }
 .raw-conditions { margin: 0; }
 .raw-condition { border-top: 1px solid var(--line); padding: 1rem 0; display: grid; gap: .5rem; }
 .raw-condition dt { font-size: .95rem; overflow-wrap: anywhere; }
