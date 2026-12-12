@@ -2,8 +2,6 @@
 // - 간단 모드: 한 줄 의견. 상세 모드: 주제별로 여러 건 + 선택 질문(지금 상황, 도움 정도 1~10).
 // - 서버(api/feedback.mjs)가 받는 곳(비공개 GitHub 저장소)이 설정돼 있다고 답할 때만 보인다.
 // - 안내 줄은 헤더 위에 있고 따라 내려오지 않아서, 화면을 가리거나 미미(오른쪽 아래)와 겹치지 않는다.
-import { mimiSvg } from './mascot.js';
-
 export const FEEDBACK_URL = '/api/feedback';
 export const MESSAGE_MIN = 5;
 export const MESSAGE_MAX = 500;
@@ -127,15 +125,16 @@ const dialogMarkup = () => `
     <div class="feedback-actions"><button type="button" class="button primary" data-feedback-close>닫기</button></div>
   </div>`;
 
-export function setupFeedback({ storage = globalThis.sessionStorage, footer = document.querySelector('.site-footer'), header = document.querySelector('.site-header'), isChatOpen = () => false, request = (...args) => fetch(...args) } = {}) {
+// mimi: 미미 캐릭터 SVG를 돌려주는 함수(js/mascot.js mimiSvg). mascot.js는 화면 크기를 읽어 Node 테스트에서 불러올 수 없어 주입받는다.
+export function setupFeedback({ mimi = () => '', storage = globalThis.sessionStorage, footer = document.querySelector('.site-footer'), header = document.querySelector('.site-header'), isChatOpen = () => false, request = (...args) => fetch(...args) } = {}) {
   if (!footer || typeof HTMLDialogElement === 'undefined') return;
   request(FEEDBACK_URL, { headers: { Accept: 'application/json' } })
     .then(r => r.ok ? r.json() : null)
-    .then(data => { if (data?.enabled === true) mount({ footer, header, isChatOpen, request, storage }); })
+    .then(data => { if (data?.enabled === true) mount({ footer, header, isChatOpen, request, storage, mimi }); })
     .catch(() => {});
 }
 
-function mount({ footer, header, isChatOpen, request, storage }) {
+function mount({ footer, header, isChatOpen, request, storage, mimi }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'feedback-dialog';
   dialog.setAttribute('aria-labelledby', 'feedback-title');
@@ -257,11 +256,11 @@ function mount({ footer, header, isChatOpen, request, storage }) {
   footer.append(row);
   row.querySelector('button').addEventListener('click', open);
 
-  if (isInviteUrl(location)) showInvite(open, storage);
+  if (isInviteUrl(location)) showInvite(open, storage, mimi);
 }
 
 // 피드백 요청 주소로 온 사람에게 프로젝트 소개·부탁·방법을 한 번 보여 준다. 원래 주소(/)는 그대로다.
-function showInvite(openFeedback, storage) {
+function showInvite(openFeedback, storage, mimi) {
   try { storage?.setItem(INVITE_KEY, '1'); } catch {}
   // 주소창은 원래 주소로 돌려놓는다(새로 고침해도 팝업이 다시 뜨지 않게). 기록은 이 탭의 sessionStorage에 남는다.
   try { history.replaceState(history.state, '', `/${location.hash}`); } catch {}
@@ -270,7 +269,7 @@ function showInvite(openFeedback, storage) {
   invite.setAttribute('aria-labelledby', 'invite-title');
   invite.innerHTML = `
     <div class="invite-hero">
-      <div class="invite-mimi" aria-hidden="true">${mimiSvg()}</div>
+      <div class="invite-mimi" aria-hidden="true">${mimi()}</div>
       <div>
         <span class="demo-badge">시연판</span>
         <h2 id="invite-title" tabindex="-1">미미파 시연에 와 주셔서 고마워요</h2>
