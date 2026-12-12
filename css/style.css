@@ -660,8 +660,22 @@ main, .site-footer { position: relative; z-index: 1; }
 .drawer-body .advice-composer { bottom: 0; }
 .drawer-body .advice-question { max-width: 92%; }
 .tour-chip { margin-bottom: .6rem; }
-/* 넓은 화면에서는 본문을 왼쪽으로 비켜 대화창이 후보 목록·비교함을 가리지 않게 한다. */
-@media (min-width: 1100px) { body.drawer-open main, body.drawer-open .site-footer { margin-right: 440px; } body.drawer-open .header-inner { padding-right: 460px; } }
+/* 넓은 화면에서는 본문을 왼쪽으로 비켜 대화창이 후보 목록·비교함을 가리지 않게 한다(크게 보기 중에는 비키지 않음). */
+@media (min-width: 1100px) { body.drawer-open:not(.drawer-expanded) main, body.drawer-open:not(.drawer-expanded) .site-footer { margin-right: 440px; } body.drawer-open:not(.drawer-expanded) .header-inner { padding-right: 460px; } }
+/* 크게 보기: 화면 가운데에 넓게. 위쪽은 미미가 설 자리를 남기고, 뒤 화면은 어둡게 덮는다. 글줄이 너무 길지 않게 내용 폭은 760px까지. */
+.drawer-expand { margin-left: auto; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: .55rem; background: transparent; color: var(--muted); }
+.drawer-expand + .drawer-close { margin-left: 0; }
+.drawer-expand:hover { background: #eef1f6; color: var(--text); }
+.drawer-expand:focus-visible { outline: 3px solid #3459e655; outline-offset: 1px; }
+.drawer-expand svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.drawer-expand .icon-shrink, .assistant-drawer.expanded .drawer-expand .icon-grow { display: none; }
+.assistant-drawer.expanded .drawer-expand .icon-shrink { display: inline; }
+.assistant-drawer.expanded { left: max(24px, calc(50vw - 440px)); right: max(24px, calc(50vw - 440px)); top: 104px; bottom: 28px; width: auto; height: auto; transform-origin: center; }
+.assistant-drawer.expanded .drawer-body .advice > :not(.advice-composer) { max-width: 760px; margin-inline: auto; width: 100%; }
+.assistant-drawer.expanded .drawer-body .advice-composer { padding-inline: max(.85rem, calc((100% - 760px) / 2)); }
+body.drawer-expanded .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 44; background: #1b2a4a59; animation: fade-in .2s ease-out; }
+body.drawer-expanded .drawer-backdrop[hidden] { display: none; }
+body.drawer-expanded { overflow: hidden; }
 
 .advice-avatar { background: #eef2fd  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cpath d='M13 26c1-10 9-16 19-16s18 6 19 16z' fill='%233d5a3f'/%3E%3Cpath d='M30 25h26a3 3 0 0 1 0 6H30z' fill='%232f4a31'/%3E%3Ccircle cx='25' cy='18' r='3' fill='%23f2c14e'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 85%; color: transparent; overflow: hidden; }
 
@@ -861,6 +875,8 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
   .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 44; background: #1b2a4a59; animation: fade-in .2s ease-out; }
   .drawer-backdrop[hidden] { display: none; }
   body.drawer-open { overflow: hidden; }
+  /* 휴대폰 크게 보기: 시트를 거의 화면 끝까지(미미가 설 자리 72px만 남김) */
+  .assistant-drawer.expanded { left: 0; right: 0; top: auto; bottom: 0; height: calc(100vh - 72px); height: calc(100dvh - 72px); }
 }
 @keyframes sheet-in { from { transform: translateY(40%); opacity: .4; } }
 @keyframes fade-in { from { opacity: 0; } }

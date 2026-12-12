@@ -440,7 +440,8 @@ export function createMascot({ onOpen }) {
       root.classList.add('perched');
       quickWalk(); perch();
       // 휴대폰 키보드가 올라오거나 창 크기가 바뀌면 창 높이가 바뀌므로 따라 선다.
-      if (perchEl && 'ResizeObserver' in window) { perchWatch = new ResizeObserver(() => perch(true)); perchWatch.observe(perchEl); }
+      // '크게 보기'로 창이 커지고 작아질 때도 새 모서리로 (걸어서) 옮겨 간다.
+      if (perchEl && 'ResizeObserver' in window) { perchWatch = new ResizeObserver(() => perch()); perchWatch.observe(perchEl); }
     } else {
       perchEl = null;
       root.classList.remove('perched');

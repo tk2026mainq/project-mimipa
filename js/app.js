@@ -610,12 +610,27 @@ function openDrawer() {
   drawer.hidden = false;
   backdrop.hidden = false;
   document.body.classList.add('drawer-open');
+  document.body.classList.toggle('drawer-expanded', drawer.classList.contains('expanded'));
   advice.warm();
   mascot?.setOpen(true, drawer);
   drawer.querySelector('#advice-question')?.focus();
 }
+// 크게 보기: 화면 가운데에 넓게 펼친다(다시 누르면 원래 크기). 이번 방문 동안 고른 크기를 기억한다.
+const expandButton = drawer.querySelector('.drawer-expand');
+function setExpanded(on, { walk = true } = {}) {
+  drawer.classList.toggle('expanded', on);
+  document.body.classList.toggle('drawer-expanded', on && !drawer.hidden);
+  expandButton.setAttribute('aria-pressed', String(on));
+  expandButton.setAttribute('aria-label', on ? '대화창 원래 크기로' : '대화창 크게 보기');
+  expandButton.title = on ? '원래 크기로' : '크게 보기';
+  try { sessionStorage.setItem('mimi.expanded', on ? '1' : ''); } catch { /* ignore */ }
+  if (walk && !drawer.hidden) mascot?.setOpen(true, drawer);
+}
+expandButton.addEventListener('click', () => setExpanded(!drawer.classList.contains('expanded')));
+try { if (sessionStorage.getItem('mimi.expanded')) setExpanded(true, { walk: false }); } catch { /* ignore */ }
 function closeDrawer() {
   drawer.hidden = true;
+  document.body.classList.remove('drawer-expanded');
   backdrop.hidden = true;
   drawer.style.transform = '';
   document.body.classList.remove('drawer-open');
