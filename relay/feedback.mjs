@@ -12,7 +12,7 @@ export const NAME_MAX = 20;
 export const PER_IP_PER_WINDOW = 3;
 export const IP_WINDOW_MS = 10 * 60_000;
 export const GLOBAL_PER_HOUR = 60;
-const MAX_BYTES = 16 * 1024; // 상세 모드 5칸 × 500자(한글 3바이트)까지
+const MAX_BYTES = 24 * 1024; // 상세 모드 5칸 × 500자, 미미 대화 기록(원래 답 4,000자)까지
 const PAGES = new Set(['시작 화면', '입대 안내', '내 프로필', '군사특기 찾기', '후보 목록', '비교함', '군사특기 상세', '미미에게 묻기', '기타']);
 
 export const DEFAULT_REPO = 'tk2026mainq/mimipa-feedback';
@@ -113,6 +113,59 @@ export function feedbackIssues(payload, server = serverContext()) {
   return { page, issues };
 }
 
+// ── 미미 대화 기록 ─────────────────────────────────────────────
+// 미미 답변이 검사에 걸렸거나(자동) 사용자가 '오류 보고'를 눌렀을 때 그 한 차례를 이슈로 남긴다.
+// 질문·미미의 원래 답·뺀 문장과 이유·부른 도구만 받는다. 프로필·앞 대화·IP는 받지 않는다.
+export const MIMI_PER_IP = 10;
+export const MIMI_PER_HOUR = 40;
+export const MIMI_OUTCOMES = { answer: '답함', filtered: '걸러짐', error: '오류', timeout: '시간 초과' };
+// 화면(js/agent.js의 DROP_REASONS)과 같은 키여야 한다.
+export const MIMI_REASONS = {
+  placeholder: '받지 않은 자리표시(자료 없이 숫자 칸을 쓰거나 특기 ref를 값처럼 씀)', link: '주소·링크', template: '채우지 못한 틀',
+  forbidden: '합격 예측·지원율 해석·자격 판정 표현', duty: '공식 자료에 없는 업무 설명', number: '자료에 없는 숫자',
+  digit: '특수 숫자 문자', count: '글로 쓴 숫자(예: 세 개)', empty: '보여 줄 한글 문장이 없음',
+};
+const TOOL_LABELS = new Set(['search_specialties', 'get_specialty_details', 'find_specialties_by_qualification', 'my_profile', 'official_guide']);
+const cleanText = text => text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+const fence = text => `~~~text\n${text.replace(/~{3,}/g, '~~')}\n~~~`;
+
+export function mimiIssue(payload, server = serverContext()) {
+  const p = payload;
+  const str = (value, max, min = 0) => typeof value === 'string' && [...cleanText(value)].length >= min && [...cleanText(value)].length <= max;
+  if (!p || p.mode !== 'mimi' || !['auto', 'user'].includes(p.trigger) || !str(p.question, 300, 1) ||
+      !Object.hasOwn(MIMI_OUTCOMES, p.outcome) || !str(p.raw ?? '', 4000) || !str(p.shown ?? '', 3000)) return null;
+  const drops = Array.isArray(p.drops) ? p.drops : [];
+  if (drops.length > 20 || !drops.every(d => d && Object.hasOwn(MIMI_REASONS, d.reason) && str(d.sentence ?? '', 500))) return null;
+  const calls = Array.isArray(p.calls) ? p.calls : [];
+  if (calls.length > 12 || !calls.every(name => TOOL_LABELS.has(name))) return null;
+  const status = typeof p.status === 'number' && Number.isInteger(p.status) && p.status >= 100 && p.status < 600 ? String(p.status)
+    : ['timeout', 'network', 'rounds', 'too-long'].includes(p.status) ? p.status : '';
+  const rounds = Number.isInteger(p.rounds) && p.rounds >= 0 && p.rounds <= 10 ? p.rounds : 0;
+  const question = cleanText(p.question), raw = cleanText(p.raw ?? ''), shown = cleanText(p.shown ?? '');
+  const kind = p.trigger === 'user' ? '오류 보고' : p.outcome === 'answer' ? (p.retried === true ? '다시 써서 답함' : '일부 걸러짐') : MIMI_OUTCOMES[p.outcome];
+  const oneLine = question.replace(/\s+/g, ' ');
+  const short = [...oneLine].length > 40 ? `${[...oneLine].slice(0, 40).join('')}…` : oneLine;
+  const c = clientContext(p.context);
+  const device = [c.device, c.viewport, c.browser].filter(Boolean).join(' · ') || '알 수 없음';
+  const note = str(p.note ?? '', MESSAGE_MAX) ? cleanText(p.note ?? '') : '';
+  const text = [
+    `**질문**`, question.split('\n').map(line => `> ${plainMarkdown(line)}`).join('\n'), '',
+    ...(note ? ['**보낸 사람의 말**', note.split('\n').map(line => `> ${plainMarkdown(line)}`).join('\n'), ''] : []),
+    `- 결과: ${MIMI_OUTCOMES[p.outcome]}${p.outcome === 'answer' && drops.length ? ` (문장 ${drops.length}개 뺌${p.retried === true ? ', 다시 쓰게 한 뒤 답함' : ''})` : ''}${status && p.outcome !== 'answer' ? ` · 상태 ${status}` : ''}`,
+    `- 보낸 방법: ${p.trigger === 'user' ? '사용자가 \'오류 보고\'를 누름' : '자동(검사에 걸리거나 실패했을 때)'}`,
+    `- 다시 쓰게 함: ${p.retried === true ? '예' : '아니요'} · Gemini 차례 ${rounds}번 · 부른 도구: ${calls.length ? calls.join(', ') : '없음'}`,
+    '',
+    ...(drops.length ? ['#### 뺀 문장', ...drops.map(d => `- **${MIMI_REASONS[d.reason]}**: ${plainMarkdown(cleanText(d.sentence ?? '').replace(/\s+/g, ' ')) || '(없음)'}`), ''] : []),
+    ...(shown ? ['#### 화면에 보인 답', fence(shown), ''] : []),
+    ...(raw ? ['<details><summary>미미(Gemini)의 원래 답</summary>', '', fence(raw), '', '</details>', ''] : []),
+    '#### 보낸 때 상태(자동)',
+    `- 기기: ${device}`,
+    `- 사이트 버전: ${server.commitUrl ? `[${server.version}](${server.commitUrl})` : server.version}`,
+    `- 받은 시각: ${server.receivedAt}`,
+  ].join('\n');
+  return { title: `[미미 기록·${kind}] ${short}`.replace(/@/g, '@\u200b'), text };
+}
+
 async function readJson(request) {
   if (Number(request.headers.get('Content-Length')) > MAX_BYTES) throw new RangeError();
   const text = await request.text();
@@ -122,7 +175,7 @@ async function readJson(request) {
 
 export function createFeedback(upstream = fetch, now = Date.now) {
   const counts = new Map();
-  let hourStart = 0, hourTotal = 0;
+  let hourStart = 0, hourTotal = 0, mimiTotal = 0;
   return async function handle(request, env) {
     const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
     const reply = (status, data) => new Response(data ? JSON.stringify(data) : null, { status, headers });
@@ -137,22 +190,30 @@ export function createFeedback(upstream = fetch, now = Date.now) {
     if (!target) return reply(503);
 
     const time = now();
-    for (const [ip, entry] of counts) if (time - entry.start >= IP_WINDOW_MS) counts.delete(ip);
-    if (time - hourStart >= 3_600_000) { hourStart = time; hourTotal = 0; }
-    const ip = env.CLIENT_IP || 'unknown';
-    const entry = counts.get(ip) || { start: time, count: 0 };
-    if (entry.count >= PER_IP_PER_WINDOW || hourTotal >= GLOBAL_PER_HOUR || (!counts.has(ip) && counts.size >= 4096)) return reply(429);
+    for (const [key, entry] of counts) if (time - entry.start >= IP_WINDOW_MS) counts.delete(key);
+    if (time - hourStart >= 3_600_000) { hourStart = time; hourTotal = 0; mimiTotal = 0; }
 
     let payload;
     try { payload = await readJson(request); }
     catch (error) { return reply(error instanceof RangeError ? 413 : 400); }
+    // 미미 대화 기록은 의견 보내기와 따로 센다(자동 기록이 사람의 의견 몫을 쓰지 않게).
+    const mimi = payload?.mode === 'mimi';
+    const key = `${mimi ? 'mimi:' : ''}${env.CLIENT_IP || 'unknown'}`;
+    const entry = counts.get(key) || { start: time, count: 0 };
+    if (entry.count >= (mimi ? MIMI_PER_IP : PER_IP_PER_WINDOW) || (mimi ? mimiTotal >= MIMI_PER_HOUR : hourTotal >= GLOBAL_PER_HOUR) ||
+        (!counts.has(key) && counts.size >= 4096)) return reply(429);
     // 사람 눈에 보이지 않는 칸(website)이 채워져 있으면 봇으로 보고 조용히 성공한 척한다.
     if (payload && typeof payload.website === 'string' && payload.website.trim()) return reply(200, { ok: true });
-    const feedback = feedbackIssues(payload, serverContext(env, time));
+    let feedback;
+    if (mimi) {
+      const issue = mimiIssue(payload, serverContext(env, time));
+      feedback = issue && { issues: [issue] };
+    } else feedback = feedbackIssues(payload, serverContext(env, time));
     if (!feedback) return reply(400);
-    if (hourTotal + feedback.issues.length > GLOBAL_PER_HOUR) return reply(429);
+    if (!mimi && hourTotal + feedback.issues.length > GLOBAL_PER_HOUR) return reply(429);
 
-    entry.count += 1; counts.set(ip, entry); hourTotal += feedback.issues.length;
+    entry.count += 1; counts.set(key, entry);
+    if (mimi) mimiTotal += 1; else hourTotal += feedback.issues.length;
     // 상세 모드는 칸마다 이슈 하나. 순서대로 올리고, 하나라도 실패하면 502(앞의 것은 이미 올라감).
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20_000);

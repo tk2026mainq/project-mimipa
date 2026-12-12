@@ -192,3 +192,60 @@ test('documented agent prompt is identical to the one sent upstream', async () =
   const docs = await readFile(new URL('../docs/07_생성형답변.md', import.meta.url), 'utf8');
   assert(docs.includes('\n```text\n' + AGENT_PROMPT + '\n```\n'));
 });
+
+test('written-number check no longer catches ordinary words (궁금한 점, 중요한 점, 이곳)', () => {
+  for (const text of ['궁금한 점이 있다면 무엇이든 물어보세요.', '중요한 점은 일정이에요.', '필요한 곳을 확인해 보세요.', '이 점 참고해 보세요.', '이곳에서 확인해 보세요.']) {
+    assert.equal(finalizeAgentAnswer(text, { values })?.plain, text, text);
+  }
+  assert.equal(finalizeAgentAnswer('세 개 특기가 있어요.', { values }), null, 'real written counts are still removed');
+});
+
+test('dropped sentences are reported with a reason', () => {
+  const drops = [];
+  const result = finalizeAgentAnswer('복무 기간은 {v9}개월이에요. 합격 가능성이 높아요. 접수는 {v1}에 시작해요.', { values, onDrop: (sentence, reason) => drops.push({ sentence, reason }) });
+  assert.equal(result.plain, '접수는 2026년 9월 30일 14:00에 시작해요.');
+  assert.deepEqual(drops, [{ sentence: '복무 기간은 {v9}개월이에요.', reason: 'placeholder' }, { sentence: '합격 가능성이 높아요.', reason: 'forbidden' }]);
+});
+
+test('an answer written with placeholders it never received is retried once, and the trace records it', async () => {
+  const tools = createAgentTools(context(), catalog);
+  const sent = [];
+  const replies = [
+    { parts: [{ text: '복무 기간은 육군 {v1}개월, 해군 {v2}개월이에요.' }] },
+    { parts: [{ text: '복무 기간 자료는 앱에 없어요. 병무청 공식 안내에서 확인해 보세요.' }] },
+  ];
+  const fetcher = async (url, init) => { sent.push(JSON.parse(init.body)); return Response.json(replies[sent.length - 1]); };
+  const trace = {};
+  const result = await runAgent({ question: '복무기간 알려줘', tools, url: '/x', fetcher, trace });
+  assert.equal(sent.length, 2);
+  const note = sent[1].contents.at(-1).parts[0].text;
+  assert.match(note, /^\[앱 안내\]/);
+  assert.match(note, /받지 않은 자리표시/);
+  assert.equal(sent[1].contents.at(-2).role, 'model');
+  assert.ok(validAgentPayload(sent[1]), 'the retry request passes the relay check');
+  assert.equal(result.plain, '복무 기간 자료는 앱에 없어요. 병무청 공식 안내에서 확인해 보세요.');
+  assert.equal(trace.outcome, 'answer');
+  assert.equal(trace.retried, true);
+  assert.equal(trace.drops.length, 1);
+  assert.match(trace.raw, /^복무 기간은 육군 \{v1\}개월.*\n\n--- 다시 쓴 답 ---\n복무 기간 자료는/s);
+
+  // 다시 써도 걸리면 실패(filtered)로 끝나고, 다시 쓰기는 한 번뿐이다.
+  const stubborn = [];
+  const failTrace = {};
+  assert.equal(await runAgent({ question: '복무기간', tools, url: '/x', trace: failTrace,
+    fetcher: async (_, init) => { stubborn.push(1); return Response.json({ parts: [{ text: '육군은 {v7}개월이에요.' }] }); } }), null);
+  assert.equal(stubborn.length, 2);
+  assert.equal(failTrace.outcome, 'filtered');
+
+  // 중계 실패는 상태 코드를 남긴다.
+  const errTrace = {};
+  await runAgent({ question: '질문', tools, url: '/x', trace: errTrace, fetcher: async () => new Response(null, { status: 429 }) });
+  assert.deepEqual([errTrace.outcome, errTrace.status], ['error', 429]);
+});
+
+test('a specialty ref used as a value ({s1}예요) drops that sentence instead of leaving a broken one', () => {
+  const drops = [];
+  const result = finalizeAgentAnswer('육군 정보보호병은 면접이 {v1} 기준 {s1}예요. 연간 모집은 [s1]이에요. 공군 정보보호병({s2})도 볼까요?', { values, onDrop: (s, reason) => drops.push(reason) });
+  assert.equal(result.plain, '공군 정보보호병도 볼까요?');
+  assert.deepEqual(drops, ['placeholder', 'placeholder']);
+});

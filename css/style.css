@@ -968,3 +968,19 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .invite-dialog h2:focus, .feedback-done h2:focus { outline: none; }
 .invite-mimi [data-hat] { display: none; }
 body:not([data-branch]) .invite-mimi [data-hat="army"], body[data-branch="army"] .invite-mimi [data-hat="army"], body[data-branch="navy"] .invite-mimi [data-hat="navy"], body[data-branch="air"] .invite-mimi [data-hat="air"], body[data-branch="marine"] .invite-mimi [data-hat="marine"] { display: inline; }
+
+/* 미미 대화 기록 리포트: '오류 보고'(받는 곳이 설정됐을 때만 보임) */
+.advice:not(.can-report) .report-mimi { display: none; }
+.advice-generation-note .report-mimi { min-height: 32px; padding: 0 .2em; font-size: inherit; color: var(--green); }
+.advice-next .report-mimi { color: var(--muted); }
+.report-mimi:disabled { text-decoration: none; cursor: default; }
+.report-confirm { margin-top: .75rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--background); display: grid; gap: .5rem; }
+.report-confirm p { margin: 0; }
+.report-confirm-list { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin: 0; font-size: .9rem; }
+.report-confirm-list dt { color: var(--muted); }
+.report-confirm-list dd { margin: 0; overflow-wrap: anywhere; }
+.report-confirm-note { display: grid; gap: .3rem; font-size: .9rem; }
+.report-confirm-note textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.report-confirm-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 480px) { .report-confirm-list { grid-template-columns: 1fr; } .report-confirm-list dd { margin-bottom: .3rem; } }
+.report-optional { color: var(--muted); font-weight: 400; }

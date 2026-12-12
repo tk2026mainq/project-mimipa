@@ -16,7 +16,8 @@ const PLACEHOLDER = /\{\{\s*([vV]\d+)\s*\}\}|\{\s*([vV]\d+)\s*\}|\[\s*([vV]\d+)\
 // 합격 예측·지원율 해석·자격 판정으로 읽히는 표현. 이런 문장은 화면에서 뺀다.
 const FORBIDDEN = /합격|붙을|떨어질|가능성이?\s*(?:높|낮|크|작)|유리|불리|치열|수월|확실히|보장|지원\s*불가|지원할\s*수\s*없|지원\s*못|자격이\s*(?:있|없|돼|안)/;
 const LINKISH = /https?:|www\.|\b[a-z0-9-]+\.(?:com|kr|net|org|go|co)\b|\/\//i;
-const NOT_COUNT = /이번|지난번|다음번|(?:다시\s*)?한\s*번/g;
+// '이 점'·'이곳'의 '이'는 숫자 2가 아니라 '이것'이라는 뜻이다.
+const NOT_COUNT = /이번|지난번|다음번|(?:다시\s*)?한\s*번|(?<![가-힣])이\s*(?:점|곳)/g;
 // "합격 여부는 미리 알 수 없어요" 같은 선 긋기 말은 판단이 아니므로 검사에서 뺀다.
 const DISCLAIMER = /합격\s*(?:여부|가능성)[은는을를이가]?\s*(?:미리\s*)?(?:알\s*수\s*없|판단(?:하지|할\s*수|해\s*드리지)|예측(?:하지|할\s*수)|말씀드리기\s*어렵)/g;
 // 특기 업무 설명은 공식 자료에 없어 쓰지 않는다. 공식 안내로 돌리는 문장만 남긴다.
@@ -76,18 +77,34 @@ function supportedSet(values, question) {
   return set;
 }
 
-function sentenceOk(sentence, { values, digitNames, supported }) {
+// 문장을 화면에서 빼는 이유. 기록(리포트)과 다시 쓰기 요청에 쓴다.
+export const DROP_REASONS = {
+  placeholder: '받지 않은 자리표시(자료 없이 숫자 칸을 쓰거나 특기 ref를 값처럼 씀)',
+  link: '주소·링크',
+  template: '채우지 못한 틀',
+  forbidden: '합격 예측·지원율 해석·자격 판정 표현',
+  duty: '공식 자료에 없는 업무 설명',
+  number: '자료에 없는 숫자',
+  digit: '특수 숫자 문자',
+  count: '글로 쓴 숫자(예: 세 개)',
+  empty: '보여 줄 한글 문장이 없음',
+};
+
+// 문제가 없으면 '', 있으면 DROP_REASONS의 키를 돌려준다.
+export function sentenceProblem(sentence, { values, digitNames, supported }) {
   const ids = [...sentence.matchAll(MARK)].map(m => m[1]);
-  if (ids.some(id => !values.has(id))) return false;
+  if (ids.some(id => !values.has(id))) return 'placeholder';
   let plain = sentence.replace(MARK, ' ').replace(/\*\*/g, '');
-  if (LINKISH.test(plain) || /[{}]/.test(plain)) return false; // 주소, 채우지 못한 틀({undefined} 등)
-  if (FORBIDDEN.test(plain.replace(/합격\s*점수|합격선/g, '').replace(DISCLAIMER, ''))) return false;
-  if (DUTY.test(plain) && !REDIRECT.test(plain)) return false;
+  if (LINKISH.test(plain)) return 'link';
+  if (/\[\s*s\d+\s*\]/i.test(plain)) return 'placeholder'; // 특기 ref를 값 자리에 씀
+  if (/[{}]/.test(plain)) return /\{\s*[vs]\d+/i.test(plain) ? 'placeholder' : 'template'; // 채우지 못한 틀({undefined} 등)
+  if (FORBIDDEN.test(plain.replace(/합격\s*점수|합격선/g, '').replace(DISCLAIMER, ''))) return 'forbidden';
+  if (DUTY.test(plain) && !REDIRECT.test(plain)) return 'duty';
   for (const name of digitNames) plain = plain.split(name).join(' ');
-  if ((plain.match(number) ?? []).some(token => !supported.has(compact(token)))) return false;
-  if (/\p{N}/u.test(plain.replace(/[0-9]/g, ''))) return false; // 전각·원문자 숫자
+  if ((plain.match(number) ?? []).some(token => !supported.has(compact(token)))) return 'number';
+  if (/\p{N}/u.test(plain.replace(/[0-9]/g, ''))) return 'digit'; // 전각·원문자 숫자
   const counts = plain.replace(NOT_COUNT, ' ').match(writtenCount) ?? [];
-  return !counts.length;
+  return counts.length ? 'count' : '';
 }
 
 function renderInline(text, values, used) {
@@ -106,7 +123,8 @@ function renderInline(text, values, used) {
 
 // 자리표시 뒤 조사를 고치고 표식으로 바꾼다. 반환 값은 표식(\0v3\1)이 들어간 글.
 // 특기 ref(s1 등)는 도구 호출용이라 답변에서는 괄호째 지운다.
-const REF = /\s*[(（]\s*(?:ref\s*[:：]?\s*)?(?:\{\{?\s*s\d+\s*\}?\}|s\d+)\s*[)）]|\{\{?\s*s\d+\s*\}?\}|\[\s*s\d+\s*\]/gi;
+// 괄호 없이 문장 속에 {s1}을 값처럼 쓰면('모집은 {s1}예요') 지워도 문장이 깨지므로 남겨 두고, 검사에서 그 문장을 뺀다.
+const REF = /\s*[(（]\s*(?:ref\s*[:：]?\s*)?(?:\{\{?\s*s\d+\s*\}?\}|s\d+)\s*[)）]/gi;
 function markPlaceholders(raw, values) {
   let text = raw.replace(REF, '').replace(PLACEHOLDER, (_, a, b, c) => `\u0000${(a || b || c).toLowerCase()}\u0001`);
   text = text.replace(/\u0000(v\d+)\u0001([가-힣]{1,3})/g, (whole, id, after) => {
@@ -119,7 +137,8 @@ function markPlaceholders(raw, values) {
   return text;
 }
 
-export function finalizeAgentAnswer(raw, { values, names = new Set(), question = '' }) {
+// onDrop(sentence, reason): 뺀 문장마다 불린다(기록·다시 쓰기 요청용). 표식은 원래 {v3} 모양으로 되돌려 넘긴다.
+export function finalizeAgentAnswer(raw, { values, names = new Set(), question = '', onDrop = () => {} }) {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   const text = markPlaceholders(raw.replace(/\r/g, '').replace(/[\u0000\u0001]/g, '').trim(), values);
   const context = {
@@ -135,7 +154,11 @@ export function finalizeAgentAnswer(raw, { values, names = new Set(), question =
     const bullet = /^(?:[-*•·]|\d{1,2}[.)])\s+/.exec(line);
     if (bullet) line = line.slice(bullet[0].length);
     const sentences = line.split(/(?<=[.!?。！？])\s+/u).filter(s => s.trim());
-    const ok = sentences.filter(sentence => sentenceOk(sentence, context));
+    const ok = sentences.filter(sentence => {
+      const problem = sentenceProblem(sentence, context);
+      if (problem) onDrop(sentence.replace(MARK, (_, id) => `{${id}}`), problem);
+      return !problem;
+    });
     dropped += sentences.length - ok.length;
     if (!ok.length) continue;
     kept += ok.length;
@@ -166,27 +189,40 @@ const PROGRESS = {
 };
 export const progressText = call => (PROGRESS[call.name] ?? (() => '자료를 찾고 있어요'))(call.args ?? {});
 
-async function post(url, body, fetcher, ms) {
+// 실패하면 null. trace가 있으면 마지막 상태(HTTP 코드·시간 초과·연결 실패)를 적는다.
+async function post(url, body, fetcher, ms, trace = {}) {
   const controller = new AbortController();
   let timer;
   try {
-    const deadline = new Promise(resolve => { timer = setTimeout(() => { controller.abort(); resolve(null); }, ms); });
+    const deadline = new Promise(resolve => { timer = setTimeout(() => { controller.abort(); trace.status = 'timeout'; resolve(null); }, ms); });
     const request = (async () => {
       const response = await fetcher(url, {
         // same-origin: 보호된 Vercel 미리보기에서도 로그인 쿠키로 같은 주소의 /api/answer를 부를 수 있게 한다(앱은 쿠키를 쓰지 않는다).
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
         referrerPolicy: 'no-referrer', redirect: 'error', signal: controller.signal, body,
       });
+      trace.status = response.status;
       return response.ok ? await response.json() : null;
     })();
     return await Promise.race([request, deadline]);
-  } catch { return null; }
+  } catch { if (trace.status === undefined || trace.status === 200) trace.status = 'network'; return null; }
   finally { clearTimeout(timer); }
 }
 
+// 답이 통째로 걸렸거나, 자료 없이 숫자 칸을 써서 사실 문장이 빠졌을 때 한 번만 다시 쓰게 한다.
+export function retryNote(drops) {
+  const reasons = [...new Set(drops.map(d => DROP_REASONS[d.reason] ?? d.reason))];
+  return `[앱 안내] 방금 답의 문장 ${drops.length}개를 화면에 보여 줄 수 없었어요(이유: ${reasons.join(', ')}). ` +
+    '숫자·날짜·기간이 필요하면 먼저 도구로 자료를 받고, 받은 결과에 있는 {v번호}만 쓰세요. 도구에도 없는 내용이면 자료에 없다고 말하고 공식 안내를 권하세요. ' +
+    '합격 가능성·지원율 해석·자격 판정과 특기 업무 설명은 쓰지 마세요. 같은 질문에 다시 답해 주세요.';
+}
+const needsRetry = (result, drops) => !result || drops.some(d => d.reason === 'placeholder' || d.reason === 'number');
+
 // history: [{ question, answer }] 앞 대화(값을 채운 글). profileText: 프로필 한 줄 요약(없으면 빈 문자열).
 export async function runAgent({ question, tools, history = [], focus = [], profileText = '', url = AGENT_URL,
-  fetcher = fetch, onProgress = () => {}, timeout = 30000, maxRounds = MAX_ROUNDS, isCancelled = () => false }) {
+  fetcher = fetch, onProgress = () => {}, timeout = 30000, maxRounds = MAX_ROUNDS, isCancelled = () => false, trace = {} }) {
+  // trace: 무슨 일이 있었는지 적는 곳(대화 기록 리포트용). outcome = answer | filtered | error | timeout | cancelled
+  Object.assign(trace, { outcome: 'error', status: undefined, rounds: 0, calls: [], drops: [], raw: '', retried: false });
   if (!url || !question?.trim() || question.length > 500) return null;
   const started = Date.now();
   const preload = tools.preload(question, focus);
@@ -199,29 +235,45 @@ export async function runAgent({ question, tools, history = [], focus = [], prof
     contents.push({ role: 'model', parts: [{ text: turn.answer.slice(0, 1500) }] });
   }
   contents.push({ role: 'user', parts: [{ text: first }] });
-  const calls = [];
+  const calls = trace.calls;
+  let retried = false;
   for (let round = 0; round < maxRounds; round++) {
     const left = timeout - (Date.now() - started);
-    if (left < 1500) return null;
+    if (left < 1500) { trace.outcome = 'timeout'; return null; }
     const body = JSON.stringify({ mode: 'agent', contents, final: round === maxRounds - 1 });
-    if (new TextEncoder().encode(body).length > MAX_BODY) return null;
-    const data = await post(url, body, fetcher, Math.min(13000, left));
-    if (isCancelled()) return null;
-    if (!Array.isArray(data?.parts)) return null;
+    if (new TextEncoder().encode(body).length > MAX_BODY) { trace.status = 'too-long'; return null; }
+    trace.rounds = round + 1;
+    const data = await post(url, body, fetcher, Math.min(13000, left), trace);
+    if (isCancelled()) { trace.outcome = 'cancelled'; return null; }
+    if (!Array.isArray(data?.parts)) { trace.outcome = trace.status === 'timeout' ? 'timeout' : 'error'; return null; }
     const requested = data.parts.filter(part => part.functionCall);
     if (!requested.length) {
-      const result = finalizeAgentAnswer(data.parts.map(part => part.text ?? '').join(''), { values: tools.values, names: tools.names, question });
+      const raw = data.parts.map(part => part.text ?? '').join('');
+      const drops = [];
+      const result = finalizeAgentAnswer(raw, { values: tools.values, names: tools.names, question, onDrop: (sentence, reason) => drops.push({ sentence, reason }) });
+      // 다시 쓰게 했으면 처음 답과 다시 쓴 답을 모두 남긴다.
+      Object.assign(trace, { raw: trace.raw ? `${trace.raw}\n\n--- 다시 쓴 답 ---\n${raw}` : raw, drops: [...trace.drops, ...drops] });
+      if (needsRetry(result, drops) && !retried && round < maxRounds - 1 && timeout - (Date.now() - started) > 4000) {
+        retried = trace.retried = true;
+        contents.push({ role: 'model', parts: data.parts.filter(part => typeof part.text === 'string') });
+        contents.push({ role: 'user', parts: [{ text: retryNote(drops.length ? drops : [{ reason: 'empty' }]) }] });
+        onProgress(['답을 자료와 다시 맞춰 보고 있어요']);
+        continue;
+      }
+      trace.outcome = result ? 'answer' : 'filtered';
       return result && { ...result, calls, rounds: round + 1, ms: Date.now() - started };
     }
     contents.push({ role: 'model', parts: data.parts });
     requested.forEach(part => calls.push(part.functionCall));
     onProgress(requested.map(part => progressText(part.functionCall)));
     const results = await Promise.all(requested.map(part => tools.run(part.functionCall.name, part.functionCall.args)));
-    if (isCancelled()) return null;
+    if (isCancelled()) { trace.outcome = 'cancelled'; return null; }
     contents.push({ role: 'user', parts: requested.map((part, i) => ({ functionResponse: {
       name: part.functionCall.name, response: results[i], ...(part.functionCall.id ? { id: part.functionCall.id } : {}),
     } })) });
   }
+  trace.outcome = 'error';
+  trace.status = 'rounds';
   return null;
 }
 
@@ -249,5 +301,5 @@ export function renderAgentAnswer(result, { tools, mentioned = [] }) {
     <div class="agent-text">${result.html}</div>
     ${chips ? `<div class="agent-chips">${chips}</div>` : ''}${official}${facts}
     <small class="meta">파란 글씨의 숫자·날짜는 AI가 아니라 앱이 병무청 자료에서 직접 넣은 값이에요. 합격 가능성이나 지원 자격은 판단하지 않아요.</small>
-    <div class="advice-next"><button type="button" class="button text-button" data-structured>자료 카드로 다시 보기</button></div></section>`;
+    <div class="advice-next"><button type="button" class="button text-button" data-structured>자료 카드로 다시 보기</button><button type="button" class="button text-button report-mimi" data-report-mimi aria-expanded="false">오류 보고</button></div></section>`;
 }
