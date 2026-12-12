@@ -174,7 +174,7 @@ function renderLanding() {
       <a class="button secondary large" href="${ready ? '#/search' : '#/profile'}" data-start="direct">바로 시작하기</a>
     </div>
     <p class="landing-note">미미가 화면을 하나씩 안내하고, 궁금한 건 대화로 답해 드려요. 지원 자격이나 합격 여부는 판정하지 않아요.</p>
-    <button type="button" class="landing-more" data-jump="landing-guide-title">군대가 처음이라면 아래로 <span aria-hidden="true">↓</span></button>
+    <button type="button" class="landing-more" data-jump="landing-guide-title">입대 과정 먼저 알아보기 <span aria-hidden="true">↓</span></button>
   </section>${guideIntro()}`;
 }
 function renderProfile() {
