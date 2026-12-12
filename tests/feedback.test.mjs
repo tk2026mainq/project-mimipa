@@ -182,7 +182,7 @@ test('mimi log: page report passes the server check and becomes a readable issue
   assert.equal(report.calls[0], 'search_specialties', 'only tool names are sent, not their arguments');
   const issue = mimiIssue(report);
   assert.match(issue.title, /^\[미미 기록·걸러짐\] 복무기간 @​everyone 알려줘/);
-  assert.match(issue.text, /- \*\*받지 않은 자리표시\(자료 없이 숫자 칸을 씀\)\*\*: 육군은 \\\{v7\\\}개월이에요\\\./);
+  assert.match(issue.text, /- \*\*받지 않은 자리표시\(자료 없이 숫자 칸을 쓰거나 특기 ref를 값처럼 씀\)\*\*: 육군은 \\\{v7\\\}개월이에요\\\./);
   assert.match(issue.text, /다시 쓰게 함: 예 · Gemini 차례 2번 · 부른 도구: search_specialties/);
   assert.match(issue.text, /<details><summary>미미\(Gemini\)의 원래 답<\/summary>\n\n~~~text\n육군은 \{v7\}개월이에요\. ```x``` ~~\n~~~/);
   assert.match(mimiIssue({ ...report, trigger: 'user', note: '이상해요 고쳐 주세요' }).title, /^\[미미 기록·보낸 대화\]/);

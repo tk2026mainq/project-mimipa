@@ -121,7 +121,7 @@ export const MIMI_PER_HOUR = 40;
 export const MIMI_OUTCOMES = { answer: '답함', filtered: '걸러짐', error: '오류', timeout: '시간 초과' };
 // 화면(js/agent.js의 DROP_REASONS)과 같은 키여야 한다.
 export const MIMI_REASONS = {
-  placeholder: '받지 않은 자리표시(자료 없이 숫자 칸을 씀)', link: '주소·링크', template: '채우지 못한 틀',
+  placeholder: '받지 않은 자리표시(자료 없이 숫자 칸을 쓰거나 특기 ref를 값처럼 씀)', link: '주소·링크', template: '채우지 못한 틀',
   forbidden: '합격 예측·지원율 해석·자격 판정 표현', duty: '공식 자료에 없는 업무 설명', number: '자료에 없는 숫자',
   digit: '특수 숫자 문자', count: '글로 쓴 숫자(예: 세 개)', empty: '보여 줄 한글 문장이 없음',
 };

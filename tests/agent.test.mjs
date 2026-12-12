@@ -241,3 +241,10 @@ test('an answer written with placeholders it never received is retried once, and
   await runAgent({ question: '질문', tools, url: '/x', trace: errTrace, fetcher: async () => new Response(null, { status: 429 }) });
   assert.deepEqual([errTrace.outcome, errTrace.status], ['error', 429]);
 });
+
+test('a specialty ref used as a value ({s1}예요) drops that sentence instead of leaving a broken one', () => {
+  const drops = [];
+  const result = finalizeAgentAnswer('육군 정보보호병은 면접이 {v1} 기준 {s1}예요. 연간 모집은 [s1]이에요. 공군 정보보호병({s2})도 볼까요?', { values, onDrop: (s, reason) => drops.push(reason) });
+  assert.equal(result.plain, '공군 정보보호병도 볼까요?');
+  assert.deepEqual(drops, ['placeholder', 'placeholder']);
+});

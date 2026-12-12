@@ -79,7 +79,7 @@ function supportedSet(values, question) {
 
 // 문장을 화면에서 빼는 이유. 기록(리포트)과 다시 쓰기 요청에 쓴다.
 export const DROP_REASONS = {
-  placeholder: '받지 않은 자리표시(자료 없이 숫자 칸을 씀)',
+  placeholder: '받지 않은 자리표시(자료 없이 숫자 칸을 쓰거나 특기 ref를 값처럼 씀)',
   link: '주소·링크',
   template: '채우지 못한 틀',
   forbidden: '합격 예측·지원율 해석·자격 판정 표현',
@@ -96,7 +96,8 @@ export function sentenceProblem(sentence, { values, digitNames, supported }) {
   if (ids.some(id => !values.has(id))) return 'placeholder';
   let plain = sentence.replace(MARK, ' ').replace(/\*\*/g, '');
   if (LINKISH.test(plain)) return 'link';
-  if (/[{}]/.test(plain)) return /\{\s*v\d+/i.test(plain) ? 'placeholder' : 'template'; // 채우지 못한 틀({undefined} 등)
+  if (/\[\s*s\d+\s*\]/i.test(plain)) return 'placeholder'; // 특기 ref를 값 자리에 씀
+  if (/[{}]/.test(plain)) return /\{\s*[vs]\d+/i.test(plain) ? 'placeholder' : 'template'; // 채우지 못한 틀({undefined} 등)
   if (FORBIDDEN.test(plain.replace(/합격\s*점수|합격선/g, '').replace(DISCLAIMER, ''))) return 'forbidden';
   if (DUTY.test(plain) && !REDIRECT.test(plain)) return 'duty';
   for (const name of digitNames) plain = plain.split(name).join(' ');
@@ -122,7 +123,8 @@ function renderInline(text, values, used) {
 
 // 자리표시 뒤 조사를 고치고 표식으로 바꾼다. 반환 값은 표식(\0v3\1)이 들어간 글.
 // 특기 ref(s1 등)는 도구 호출용이라 답변에서는 괄호째 지운다.
-const REF = /\s*[(（]\s*(?:ref\s*[:：]?\s*)?(?:\{\{?\s*s\d+\s*\}?\}|s\d+)\s*[)）]|\{\{?\s*s\d+\s*\}?\}|\[\s*s\d+\s*\]/gi;
+// 괄호 없이 문장 속에 {s1}을 값처럼 쓰면('모집은 {s1}예요') 지워도 문장이 깨지므로 남겨 두고, 검사에서 그 문장을 뺀다.
+const REF = /\s*[(（]\s*(?:ref\s*[:：]?\s*)?(?:\{\{?\s*s\d+\s*\}?\}|s\d+)\s*[)）]/gi;
 function markPlaceholders(raw, values) {
   let text = raw.replace(REF, '').replace(PLACEHOLDER, (_, a, b, c) => `\u0000${(a || b || c).toLowerCase()}\u0001`);
   text = text.replace(/\u0000(v\d+)\u0001([가-힣]{1,3})/g, (whole, id, after) => {
