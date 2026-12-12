@@ -1,6 +1,6 @@
 import { FALLBACK, matchPositions, recruitmentGroups } from './logic.js';
 import {
-  URLS, escape, link, dateMarkup, formatKoreanDate, source, official, scope, schedule, condition, rawConditions,
+  URLS, escape, link, dateMarkup, formatKoreanDate, formatYearMonth, source, official, scope, schedule, condition, rawConditions,
   hasConditionValue, compareTable,
 } from './view.js';
 
@@ -236,12 +236,12 @@ export async function buildAdviceResult(pattern, slots, context) {
     for (const [i, round] of rounds.entries()) {
       const prefix = rounds.length > 1 ? `일정 ${i + 1} · ` : '';
       for (const field of ['접수시작', '접수종료', '입영시작월', '입영종료월']) {
-        const value = field.startsWith('접수') ? formatKoreanDate(round[field], true) : round[field];
+        const value = field.startsWith('접수') ? formatKoreanDate(round[field], true) : formatYearMonth(round[field]) ?? round[field];
         if (value?.trim() && value !== FALLBACK.unknown) factIds.push(add(prefix + field, value, d1.meta));
       }
     }
     return finish(intro + paragraph('아래는 수집한 자료의 일정입니다. 현재 접수 여부는 병무청 모집계획에서 확인해 주세요.') +
-      schedule(roundPosition, d1.meta, '접수', false, false) + '<h4>입영시기 · 자료 원문 월</h4>' +
+      schedule(roundPosition, d1.meta, '접수', false, false) + '<h4>입영시기 · 월 단위</h4>' +
       schedule(roundPosition, d1.meta, '입영', false, false) + officialLinks([pages.plan]), end, [pages.plan],
       { type: 'timeline', title: '접수부터 입영까지 · 자료 내 최신 회차', factIds }, true, '현재 접수 여부는 병무청 모집계획에서 확인해 주세요.');
   }

@@ -94,7 +94,10 @@ test('schedule summaries preserve latest rounds, label missing/invalid values an
   const detail = schedule(p, meta, '접수', false);
   assert(detail.includes('2025년 1회차'));
   assert.equal((detail.match(/class="provenance"/g) ?? []).length, 6);
-  assert(schedule(p, meta, '입영').includes('202701'), 'month code remains unmodified');
+  const months = schedule(p, meta, '입영');
+  assert(months.includes('2027년 1월') && months.includes('2027년 3월'), 'year-month values are spelled out');
+  assert(months.includes('datetime="2027-01"') && months.includes('자료 원문 202701'), 'raw month stays available');
+  assert(schedule({ 군: '육군', specialty: { 모집일정: [{ 년도: '2026', 회차: '1', 입영시작월: '202613', 입영종료월: '' }] } }, meta, '입영').includes('202613'), 'invalid month stays raw');
   assert(schedule({ specialty: { 모집일정: [{ 접수시작: 'bad', 접수종료: 'bad' }] } }, meta).includes(FALLBACK.schedule));
 });
 

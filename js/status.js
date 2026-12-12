@@ -115,8 +115,17 @@ export function latestStatusRounds(rows) {
 
 const STATUS_DATE = /^(\d{4})(\d{2})(\d{2})$/;
 
-export function formatStatusDate(value) {
-  return typeof value === 'string' ? value.replace(STATUS_DATE, '$1.$2.$3') : value;
+// 20250205 → "2025년 2월 5일". 끝 날짜가 같은 해면 연도를 빼서(sameYearAs) "2월 11일"처럼 짧게 쓴다.
+// 달력에 없는 날짜나 다른 형식은 원문 그대로 둔다.
+export function formatStatusDate(value, sameYearAs = '') {
+  if (!validStatusDate(value)) return value;
+  const [, year, month, day] = value.match(STATUS_DATE);
+  return `${sameYearAs && sameYearAs.slice(0, 4) === year ? '' : `${year}년 `}${Number(month)}월 ${Number(day)}일`;
+}
+// 202607 → "2026년 7월". '*' 같은 다른 값은 그대로 둔다.
+export function formatStatusMonth(value) {
+  const parts = typeof value === 'string' && /^(\d{4})(\d{2})$/.exec(value);
+  return parts && Number(parts[2]) >= 1 && Number(parts[2]) <= 12 ? `${parts[1]}년 ${Number(parts[2])}월` : value;
 }
 
 function validStatusDate(value) {

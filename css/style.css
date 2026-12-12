@@ -721,3 +721,7 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .drawer-body .advice-composer textarea:focus { background: white; border-color: var(--green); box-shadow: 0 0 0 3px #3459e626; }
 .drawer-body .advice-composer .button { min-height: 44px; padding-inline: 1rem; border-radius: .7rem; }
 .drawer-body .advice-composer .hint { margin: 0 .15rem; font-size: .72rem; line-height: 1.45; }
+
+/* 접수현황 표: 날짜·이름이 글자 중간에서 줄바꿈되지 않게 */
+.status-table td, .status-table th { word-break: keep-all; overflow-wrap: normal; }
+.status-table td:nth-of-type(4), .status-table td:nth-of-type(4) .raw { white-space: nowrap; }

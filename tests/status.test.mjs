@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
-  FIELD_MAP, FIELDS_CONFIRMED, STATUS_SOURCE, formatStatusDate, getStatusPhase,
+  FIELD_MAP, FIELDS_CONFIRMED, STATUS_SOURCE, formatStatusDate, formatStatusMonth, getStatusPhase,
   latestStatusRounds, matchStatus, normalize, parsePage,
 } from '../js/status.js';
 import status, { createStatusHandler, GET } from '../api/status.mjs';
@@ -96,10 +96,16 @@ test('receipt phase includes the start and end day and rejects invalid dates and
   assert.equal(getStatusPhase({ ...dates, 접수종료: '20240226' }, '20240229'), '');
 });
 
-test('receipt date formatter formats exactly eight digits and keeps other raw strings', () => {
-  assert.equal(formatStatusDate('20261103'), '2026.11.03');
-  assert.equal(formatStatusDate('20260230'), '2026.02.30');
-  for (const raw of ['', '*', '202611', '20261A03', ' 20261103']) assert.equal(formatStatusDate(raw), raw);
+test('receipt date formatter spells out real calendar dates and keeps other raw strings', () => {
+  assert.equal(formatStatusDate('20261103'), '2026년 11월 3일');
+  assert.equal(formatStatusDate('20260205', '20260130'), '2월 5일', 'same year as the start date drops the year');
+  assert.equal(formatStatusDate('20270105', '20261230'), '2027년 1월 5일');
+  for (const raw of ['', '*', '202611', '20261A03', ' 20261103', '20260230']) assert.equal(formatStatusDate(raw), raw);
+});
+
+test('status month formatter spells out year-month values and keeps other raw strings', () => {
+  assert.equal(formatStatusMonth('202607'), '2026년 7월');
+  for (const raw of ['', '*', '202613', '20260701', '2026-07']) assert.equal(formatStatusMonth(raw), raw);
 });
 
 test('unsupported method returns 405 and missing configuration returns 503 before fetching', async () => {

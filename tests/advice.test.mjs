@@ -128,7 +128,7 @@ test('P03–P07 show original conditions, shared comparisons, Y/N, and latest nu
     { 년도: '2026', 회차: '10', ...period, 입영시작월: '202701', 입영종료월: '202701' },
   ] } };
   const p7 = await compile('P07', { targets: [target] });
-  for (const expected of ['2026년 10회차', '2026년 11월 30일 01:00', '202701', URLS.plan, '현재 접수 여부']) assert(p7.includes(expected));
+  for (const expected of ['2026년 10회차', '2026년 11월 30일 01:00', '2027년 1월', URLS.plan, '현재 접수 여부']) assert(p7.includes(expected));
   assert(!p7.includes('2025년') && !p7.includes('2026년 2회차'));
   for (const html of [p3, p4, p5, p6, p7]) { hasFooter(html); noDenial(html); }
 });
