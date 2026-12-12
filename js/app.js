@@ -603,26 +603,92 @@ main.addEventListener('click', event => {
 window.addEventListener('offline', () => { if (ai?.status === 'loading') aiClient.cancel(); });
 document.querySelector('.skip-link').addEventListener('click', event => { event.preventDefault(); main.focus(); main.scrollIntoView(); });
 const drawer = document.querySelector('#assistant-drawer');
+const backdrop = document.querySelector('.drawer-backdrop');
 let mascot;
 function openDrawer() {
   if (!advice) return;
   // 열 때마다 다시 그려 프로필 변경을 반영한다. 대화 내역(turns)은 advice 화면이 기억한다.
   drawer.querySelector('.drawer-body').innerHTML = advice.html();
   advice.mount(drawer.querySelector('.drawer-body'));
+  if (drawer.classList.contains('expanded') !== wantExpanded) setExpanded(wantExpanded, { walk: false, remember: false });
   drawer.hidden = false;
+  backdrop.hidden = false;
   document.body.classList.add('drawer-open');
+  document.body.classList.toggle('drawer-expanded', drawer.classList.contains('expanded'));
   advice.warm();
-  mascot?.setOpen(true);
+  mascot?.setOpen(true, drawer);
   drawer.querySelector('#advice-question')?.focus();
 }
+// 크게 보기: 화면 가운데에 넓게 펼친다(다시 누르면 원래 크기). 이번 방문 동안 고른 크기를 기억한다.
+const expandButton = drawer.querySelector('.drawer-expand');
+let wantExpanded = false;
+function setExpanded(on, { walk = true, remember = true } = {}) {
+  drawer.classList.toggle('expanded', on);
+  document.body.classList.toggle('drawer-expanded', on && !drawer.hidden);
+  expandButton.setAttribute('aria-pressed', String(on));
+  expandButton.setAttribute('aria-label', on ? '대화창 원래 크기로' : '대화창 크게 보기');
+  expandButton.title = on ? '원래 크기로' : '크게 보기';
+  if (remember) { wantExpanded = on; try { sessionStorage.setItem('mimi.expanded', on ? '1' : ''); } catch { /* ignore */ } }
+  if (walk && !drawer.hidden) mascot?.setOpen(true, drawer);
+}
+expandButton.addEventListener('click', () => setExpanded(!drawer.classList.contains('expanded')));
+try { if (sessionStorage.getItem('mimi.expanded')) setExpanded(true, { walk: false }); } catch { /* ignore */ }
+// 크게 본 채로 답 속 링크(군사특기 상세, 후보 목록 등)를 누르면 뒤 화면만 바뀌어 보이지 않는다.
+// 화면이 바뀌면 원래 크기로 줄여 바뀐 화면을 보여 준다. 고른 크기는 그대로 기억해 다음에 열 때 다시 크게 연다.
+// 휴대폰은 원래 크기의 시트도 화면 대부분을 덮으므로 아예 닫는다(대화 내용은 남아 미미를 누르면 이어서 볼 수 있다).
+addEventListener('hashchange', () => {
+  if (drawer.hidden) return;
+  if (innerWidth <= 600) closeDrawer();
+  else if (drawer.classList.contains('expanded')) setExpanded(false, { remember: false });
+});
 function closeDrawer() {
   drawer.hidden = true;
+  document.body.classList.remove('drawer-expanded');
+  backdrop.hidden = true;
+  drawer.style.transform = '';
   document.body.classList.remove('drawer-open');
   mascot?.setOpen(false);
   mascot?.home();
   document.querySelector('.mimi-button')?.focus();
 }
 drawer.querySelector('.drawer-close').addEventListener('click', closeDrawer);
+backdrop.addEventListener('click', closeDrawer);
+// 휴대폰 시트: 위쪽 손잡이(머리 줄)를 아래로 끌어내리면 닫힌다. 조금만 끌면 제자리로 돌아간다.
+{
+  const head = drawer.querySelector('.drawer-head');
+  let start = null, dy = 0;
+  head.addEventListener('pointerdown', event => {
+    if (innerWidth > 600 || event.button !== 0 || event.target.closest('button')) return;
+    event.preventDefault();
+    start = event.clientY; dy = 0;
+    head.setPointerCapture(event.pointerId);
+    drawer.classList.add('dragging');
+  });
+  head.addEventListener('pointermove', event => {
+    if (start === null) return;
+    dy = Math.max(0, event.clientY - start);
+    drawer.style.transform = `translateY(${dy}px)`;
+    mascot?.perch(true, dy);
+  });
+  const end = () => {
+    if (start === null) return;
+    start = null;
+    drawer.classList.remove('dragging');
+    if (dy > Math.min(120, drawer.offsetHeight * .25)) { closeDrawer(); return; }
+    drawer.classList.add('settling');
+    drawer.style.transform = '';
+    mascot?.perch();
+    setTimeout(() => drawer.classList.remove('settling'), 220);
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+}
+// 새 답이 대화에 올라오면 모서리의 미미가 입을 뻥긋한다.
+new MutationObserver(records => {
+  if (drawer.hidden) return;
+  const answered = records.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('.advice-answer, .agent-answer') || n.querySelector?.('.advice-answer, .agent-answer'))));
+  if (answered) mascot?.chatter();
+}).observe(drawer.querySelector('.drawer-body'), { childList: true, subtree: true });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !drawer.hidden) closeDrawer(); });
 const routeKey = () => isHome() ? '' : isSearch() ? 'home' : isProfile() ? 'profile' : location.hash === '#/candidates' ? 'candidates' : location.hash === '#/compare' ? 'compare' : location.hash === '#/guide' ? 'guide' : location.hash.startsWith('#/position/') ? 'detail' : '';
 const TIPS = {

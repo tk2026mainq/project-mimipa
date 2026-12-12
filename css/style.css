@@ -648,20 +648,23 @@ main, .site-footer { position: relative; z-index: 1; }
 .mimi-actions .button { min-height: 36px; padding: .35rem .8rem; font-size: .82rem; }
 .mimi-bubble-close { position: absolute; top: .3rem; right: .3rem; width: 28px; height: 28px; border: 0; border-radius: .4rem; background: none; color: var(--muted); }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(6px) scale(.97); } }
-.mimi.docked { opacity: 0; pointer-events: none; }
+/* 대화창이 열리면 미미가 창 위쪽 모서리로 걸어가 그 위에 선다. 눌러서 닫을 수 있다. */
+.mimi.perched { z-index: 47; }
+.mimi.perched .mimi-button { cursor: pointer; }
 
 .mimi-ring { position: fixed; z-index: 35; border-radius: 1rem; pointer-events: none; border: 3px solid var(--green); box-shadow: 0 0 0 9999px #1b2a4a40, 0 0 0 6px #3459e633; transition: all .35s ease; animation: ring-pulse 1.4s ease-in-out infinite; }
 .mimi-ring[hidden] { display: none; }
 @keyframes ring-pulse { 50% { box-shadow: 0 0 0 9999px #1b2a4a40, 0 0 0 12px #3459e61a; } }
 
-/* 옆 대화창 */
-.assistant-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: min(440px, 100vw); background: var(--background); border-left: 1px solid #dbe3fb; box-shadow: -12px 0 40px #1b2a4a26; display: flex; flex-direction: column; animation: drawer-in .25s ease-out; }
+/* 미미 대화창: 화면 전체 높이 옆창 대신, 오른쪽 아래에 떠 있는 둥근 카드(PC)·아래에서 올라오는 시트(휴대폰).
+   진짜 미미가 창 위쪽 모서리에 서 있다(js/mascot.js perch). 높이는 미미가 설 자리(약 110px)를 남긴다. */
+.assistant-drawer { position: fixed; right: 20px; bottom: 20px; z-index: 45; width: min(400px, calc(100vw - 40px)); height: min(680px, calc(100vh - 128px)); height: min(680px, calc(100dvh - 128px)); background: var(--background); border: 1px solid #dbe3fb; border-radius: 1.25rem; overflow: hidden; box-shadow: 0 24px 60px #1b2a4a33, 0 4px 14px #1b2a4a1a; display: flex; flex-direction: column; transform-origin: bottom right; animation: panel-in .22s ease-out; }
 .assistant-drawer[hidden] { display: none; }
-@keyframes drawer-in { from { transform: translateX(30px); opacity: 0; } }
+@keyframes panel-in { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+.drawer-backdrop { display: none; }
 @media (prefers-reduced-motion: reduce) { .assistant-drawer, .mimi-bubble { animation: none; } }
 .drawer-head { display: flex; align-items: center; gap: .7rem; padding: .8rem 1rem; background: var(--navy); color: white; }
 .drawer-head small { display: block; font-size: .75rem; color: #c9d1e3; }
-.drawer-avatar { width: 40px; height: 40px; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cpath d='M13 26c1-10 9-16 19-16s18 6 19 16z' fill='%233d5a3f'/%3E%3Cpath d='M30 25h26a3 3 0 0 1 0 6H30z' fill='%232f4a31'/%3E%3Ccircle cx='25' cy='18' r='3' fill='%23f2c14e'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .drawer-close { margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: .6rem; background: #ffffff1a; color: white; font-size: 1.4rem; }
 .drawer-body { flex: 1; overflow-y: auto; padding: 1rem; }
 .drawer-body .advice { max-width: none; }
@@ -669,7 +672,22 @@ main, .site-footer { position: relative; z-index: 1; }
 .drawer-body .advice-composer { bottom: 0; }
 .drawer-body .advice-question { max-width: 92%; }
 .tour-chip { margin-bottom: .6rem; }
-@media (min-width: 1100px) { body.drawer-open main, body.drawer-open .site-footer { margin-right: 440px; } body.drawer-open .header-inner { padding-right: 460px; } }
+/* 넓은 화면에서는 본문을 왼쪽으로 비켜 대화창이 후보 목록·비교함을 가리지 않게 한다(크게 보기 중에는 비키지 않음). */
+@media (min-width: 1100px) { body.drawer-open:not(.drawer-expanded) main, body.drawer-open:not(.drawer-expanded) .site-footer { margin-right: 440px; } body.drawer-open:not(.drawer-expanded) .header-inner { padding-right: 460px; } }
+/* 크게 보기: 화면 가운데에 넓게. 위쪽은 미미가 설 자리를 남기고, 뒤 화면은 어둡게 덮는다. 글줄이 너무 길지 않게 내용 폭은 760px까지. */
+.drawer-expand { margin-left: auto; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: .55rem; background: transparent; color: var(--muted); }
+.drawer-expand + .drawer-close { margin-left: 0; }
+.drawer-expand:hover { background: #eef1f6; color: var(--text); }
+.drawer-expand:focus-visible { outline: 3px solid #3459e655; outline-offset: 1px; }
+.drawer-expand svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.drawer-expand .icon-shrink, .assistant-drawer.expanded .drawer-expand .icon-grow { display: none; }
+.assistant-drawer.expanded .drawer-expand .icon-shrink { display: inline; }
+.assistant-drawer.expanded { left: max(24px, calc(50vw - 440px)); right: max(24px, calc(50vw - 440px)); top: 104px; bottom: 28px; width: auto; height: auto; transform-origin: center; }
+.assistant-drawer.expanded .drawer-body .advice > :not(.advice-composer) { max-width: 760px; margin-inline: auto; width: 100%; }
+.assistant-drawer.expanded .drawer-body .advice-composer { padding-inline: max(.85rem, calc((100% - 760px) / 2)); }
+body.drawer-expanded .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 44; background: #1b2a4a59; animation: fade-in .2s ease-out; }
+body.drawer-expanded .drawer-backdrop[hidden] { display: none; }
+body.drawer-expanded { overflow: hidden; }
 
 .advice-avatar { background: #eef2fd  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cpath d='M13 26c1-10 9-16 19-16s18 6 19 16z' fill='%233d5a3f'/%3E%3Cpath d='M30 25h26a3 3 0 0 1 0 6H30z' fill='%232f4a31'/%3E%3Ccircle cx='25' cy='18' r='3' fill='%23f2c14e'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 85%; color: transparent; overflow: hidden; }
 
@@ -681,12 +699,11 @@ main, .site-footer { position: relative; z-index: 1; }
 .autofill-actions { display: flex; gap: .3rem; }
 .autofill-actions .button { min-height: 36px; padding: .3rem .75rem; font-size: .82rem; }
 
-/* 군별 아바타 (대화창 머리·답변 옆) */
-body .drawer-avatar, body .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%234b6b3c' d='M13 26c1-10 9-16 19-16s18 6 19 16z'/%3E%3Cpath fill='%233a5530' d='M30 25h26a3 3 0 0 1 0 6H30z'/%3E%3Ccircle fill='%23f2c14e' cx='25' cy='18' r='3'/%3E%3C/g%3E%3C/svg%3E"); }
-body[data-branch="navy"] .drawer-avatar, body[data-branch="navy"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%23ffffff' stroke='%23c9d3e6' stroke-width='1' d='M15 24c0-11 7-16 17-16s17 5 17 16z'/%3E%3Crect fill='%231b2a4a' x='12' y='21' width='40' height='5.5' rx='2.75'/%3E%3Ccircle fill='%23f2c14e' cx='32' cy='15' r='2.4'/%3E%3Cpath fill='%231b2a4a' d='M22 50l10 6.5 10-6.5-3.5-1.6-6.5 3.6-6.5-3.6z'/%3E%3C/g%3E%3C/svg%3E"); }
-body[data-branch="air"] .drawer-avatar, body[data-branch="air"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%235b9bd5' d='M14 25l7-12h24l6 12z'/%3E%3Cpath fill='none' stroke='%2300000033' stroke-width='1.2' d='M21 13l6 12'/%3E%3Cpath fill='%23f2c14e' d='M26 19c2-2 4-2 6 0 2-2 4-2 6 0-2 1-4 1-6 0-2 1-4 1-6 0z'/%3E%3C/g%3E%3C/svg%3E"); }
-body[data-branch="marine"] .drawer-avatar, body[data-branch="marine"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%236b7a45' d='M14 26l2-14h32l2 14z'/%3E%3Cpath fill='none' stroke='%2300000033' stroke-width='1.2' d='M16 19h32M24 12v13M40 12v13'/%3E%3Ccircle fill='%23d32f2f' cx='32' cy='18' r='3.4'/%3E%3Cpath fill='%23ffd54f' d='M32 15.6l.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z'/%3E%3C/g%3E%3C/svg%3E"); }
-.drawer-avatar { background-repeat: no-repeat; background-position: center; background-size: contain; }
+/* 군별 아바타 (답변 옆) */
+body body .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%234b6b3c' d='M13 26c1-10 9-16 19-16s18 6 19 16z'/%3E%3Cpath fill='%233a5530' d='M30 25h26a3 3 0 0 1 0 6H30z'/%3E%3Ccircle fill='%23f2c14e' cx='25' cy='18' r='3'/%3E%3C/g%3E%3C/svg%3E"); }
+body[data-branch="navy"] body[data-branch="navy"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%23ffffff' stroke='%23c9d3e6' stroke-width='1' d='M15 24c0-11 7-16 17-16s17 5 17 16z'/%3E%3Crect fill='%231b2a4a' x='12' y='21' width='40' height='5.5' rx='2.75'/%3E%3Ccircle fill='%23f2c14e' cx='32' cy='15' r='2.4'/%3E%3Cpath fill='%231b2a4a' d='M22 50l10 6.5 10-6.5-3.5-1.6-6.5 3.6-6.5-3.6z'/%3E%3C/g%3E%3C/svg%3E"); }
+body[data-branch="air"] body[data-branch="air"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%235b9bd5' d='M14 25l7-12h24l6 12z'/%3E%3Cpath fill='none' stroke='%2300000033' stroke-width='1.2' d='M21 13l6 12'/%3E%3Cpath fill='%23f2c14e' d='M26 19c2-2 4-2 6 0 2-2 4-2 6 0-2 1-4 1-6 0-2 1-4 1-6 0z'/%3E%3C/g%3E%3C/svg%3E"); }
+body[data-branch="marine"] body[data-branch="marine"] .advice-avatar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='20' width='42' height='36' rx='16' fill='%233459e6'/%3E%3Cellipse cx='25' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Cellipse cx='39' cy='38' rx='3' ry='3.6' fill='%2313203a'/%3E%3Ccircle cx='20' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Ccircle cx='44' cy='45' r='2.6' fill='%23ff9fb2' opacity='.7'/%3E%3Cpath d='M28 46q4 3.5 8 0' fill='none' stroke='%2313203a' stroke-width='2' stroke-linecap='round'/%3E%3Cg%3E%3Cpath fill='%236b7a45' d='M14 26l2-14h32l2 14z'/%3E%3Cpath fill='none' stroke='%2300000033' stroke-width='1.2' d='M16 19h32M24 12v13M40 12v13'/%3E%3Ccircle fill='%23d32f2f' cx='32' cy='18' r='3.4'/%3E%3Cpath fill='%23ffd54f' d='M32 15.6l.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z'/%3E%3C/g%3E%3C/svg%3E"); }
 .advice-avatar { background-color: #eef2fd; background-repeat: no-repeat; background-position: center; background-size: 85%; }
 
 /* 군별 미미 모자 */
@@ -736,7 +753,6 @@ body[data-branch="marine"] .drawer-head { background: #3b2a2a; }
 .drawer-body .compare-table td .meta { font-size: .75rem; }
 .drawer-body .compare-table td { word-break: keep-all; overflow-wrap: break-word; }
 @media (max-width: 600px) {
-  .assistant-drawer { width: 100vw; border-left: 0; }
   .mimi { width: 64px; height: 64px; } .mimi-button { width: 64px; height: 64px; }
   .mimi-bubble { max-width: min(260px, 78vw); font-size: .85rem; }
 }
@@ -838,11 +854,10 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .brand-name { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; color: var(--navy); }
 .brand-caption { border-left: 0; padding-left: 0; margin-top: .1rem; font-size: .72rem; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
 
-.assistant-drawer { background: #f7f9fc; border-left: 1px solid var(--line); box-shadow: -8px 0 32px #1b2a4a1a; }
+.assistant-drawer { background: #f7f9fc; border-color: var(--line); }
 .drawer-head, body[data-branch] .drawer-head { background: white; color: var(--text); border-bottom: 1px solid var(--line); padding: .7rem .75rem .7rem 1rem; gap: .65rem; }
 .drawer-head strong { color: var(--navy); font-size: 1rem; }
 .drawer-head small { color: var(--muted); font-size: .76rem; }
-.drawer-avatar { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 50%; background-color: var(--green-soft); background-size: 82%; }
 .drawer-close { width: 40px; height: 40px; background: transparent; color: var(--muted); font-size: 1.35rem; border-radius: .55rem; }
 .drawer-close:hover { background: #eef1f6; color: var(--text); }
 .drawer-close:focus-visible { outline: 3px solid #3459e655; outline-offset: 1px; }
@@ -860,6 +875,24 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .drawer-body .advice-composer textarea:focus { background: white; border-color: var(--green); box-shadow: 0 0 0 3px #3459e626; }
 .drawer-body .advice-composer .button { min-height: 44px; padding-inline: 1rem; border-radius: .7rem; }
 .drawer-body .advice-composer .hint { margin: 0 .15rem; font-size: .72rem; line-height: 1.45; }
+
+/* 휴대폰: 아래에서 올라오는 시트. 위쪽만 둥글고, 뒤 화면은 어둡게 덮어 누르면 닫힌다.
+   위 손잡이를 아래로 끌어내려도 닫힌다(js/app.js). 미미는 시트 위 모서리에 선다. */
+@media (max-width: 600px) {
+  .assistant-drawer { left: 0; right: 0; bottom: 0; width: auto; height: min(86vh, calc(100vh - 104px)); height: min(86dvh, calc(100dvh - 104px)); border-width: 1px 0 0; border-radius: 1.25rem 1.25rem 0 0; transform-origin: bottom center; animation: sheet-in .25s ease-out; box-shadow: 0 -10px 40px #1b2a4a33; }
+  .assistant-drawer.dragging { animation: none; transition: none; }
+  .assistant-drawer.settling { transition: transform .2s ease-out; }
+  .assistant-drawer .drawer-head, body[data-branch] .assistant-drawer .drawer-head { position: relative; padding-top: 1.15rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .drawer-head::before { content: ""; position: absolute; top: .45rem; left: 50%; width: 2.6rem; height: .3rem; border-radius: 1rem; background: #d3d9e4; transform: translateX(-50%); }
+  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 44; background: #1b2a4a59; animation: fade-in .2s ease-out; }
+  .drawer-backdrop[hidden] { display: none; }
+  body.drawer-open { overflow: hidden; }
+  /* 휴대폰 크게 보기: 시트를 거의 화면 끝까지(미미가 설 자리 72px만 남김) */
+  .assistant-drawer.expanded { left: 0; right: 0; top: auto; bottom: 0; height: calc(100vh - 72px); height: calc(100dvh - 72px); }
+}
+@keyframes sheet-in { from { transform: translateY(40%); opacity: .4; } }
+@keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .assistant-drawer, .drawer-backdrop { animation: none; } }
 
 /* 접수현황 표: 날짜·이름이 글자 중간에서 줄바꿈되지 않게 */
 .status-table td, .status-table th { word-break: keep-all; overflow-wrap: normal; }
