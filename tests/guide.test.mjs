@@ -16,3 +16,13 @@ test('입대 안내는 합격 예측이나 지원율 해석을 하지 않는다�
   assert.match(html, /합격 가능성·지원율을 해석하지 않아요/);
   assert.doesNotMatch(html, /합격할|붙을 확률|유리해요|경쟁률이 낮/);
 });
+
+test('시작 화면 아래 안내도 공식 링크만 쓰고, 입대 안내 탭으로 이어진다', async () => {
+  const { guideIntro } = await import('../js/guide.js');
+  const html = guideIntro();
+  assert.match(html, /href="#\/guide"/);
+  const external = [...html.matchAll(/href="(https:[^"]+)"/g)].map(m => m[1]);
+  assert.ok(external.length >= 6);
+  for (const url of external) assert.match(new URL(url.replaceAll('&amp;', '&')).hostname, /(^|\.)mma\.go\.kr$/);
+  assert.doesNotMatch(html, /합격할|붙을 확률|유리해요|경쟁률이 낮/);
+});
