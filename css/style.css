@@ -150,6 +150,13 @@ tr > th:first-child { min-width: 130px; width: 150px; max-width: 150px; position
   .detail-row { grid-template-columns: 160px 1fr; }
 }
 @media (min-width: 1060px) { .candidate-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 큰 휴대폰(430px 안팎)~작은 태블릿: 메뉴가 둘째 줄로 내려가면서 글자가 '입대 안/내', '비/교/함'처럼 쪼개지던 문제.
+   한 줄에 고르게 펴고 메뉴 이름은 끊지 않는다. 420px 이하는 아래 좁은 화면 규칙이 맡는다. */
+@media (min-width: 421px) and (max-width: 600px) {
+  .site-header nav { width: 100%; justify-content: space-between; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  .site-header nav a { flex: 0 1 auto; white-space: nowrap; padding-inline: .25rem; gap: .2rem; font-size: .8125rem; }
+  .site-header nav .count { min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem; font-size: .6875rem; }
+}
 @media (max-width: 420px) {
   .header-inner { padding-inline: 1rem; }
   nav { width: 100%; justify-content: space-between; }
