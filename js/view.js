@@ -44,10 +44,12 @@ export function dateMarkup(value, includeTime = false) {
   const formatted = formatKoreanDate(value, includeTime);
   return formatted === FALLBACK.unknown ? formatted : `<time datetime="${escape(value)}">${formatted}</time>`;
 }
+// 새 창으로 여는 링크 표시: 글자 '(새 창)' 대신 흔히 쓰는 '상자 밖 화살표' 아이콘. 화면 읽기 프로그램에는 글자로 알려 준다.
+export const EXTERNAL_ICON = '<svg class="ext-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">(새 창에서 열림)</span>';
 export function link(url, label) {
   let safe = URLS.mma;
   try { const parsed = new URL(url); if (parsed.protocol === 'https:') safe = parsed.href; } catch { /* safe default */ }
-  return `<a href="${escape(safe)}" target="_blank" rel="noopener noreferrer">${escape(label)} (새 창)</a>`;
+  return `<a href="${escape(safe)}" target="_blank" rel="noopener noreferrer">${escape(label)}${EXTERNAL_ICON}</a>`;
 }
 export const official = (url = URLS.mma, label = '병무청 공식 안내') => `<p class="meta official-link">${link(url, label)}</p>`;
 export function source(meta, scope = '확인 불가') {
@@ -192,7 +194,7 @@ export function aboutDuty(position) {
   const where = position.군 === '육군' ? '목록에서 특기명을 누르면' : '‘군사특기임무 및 설명’ 탭에서 특기명을 누르면';
   return `<section class="panel detail-about" aria-labelledby="about-title"><h2 id="about-title">이 군사특기는 어떤 일을 하나요?</h2>
     <p>병무청 군사특기 설명에 <strong>${escape(position.특기명)}</strong>의 직무개요와 임무, 신체요건이 나와 있어요. ${where} 볼 수 있어요.</p>
-    <a class="button primary" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}에서 하는 일 보기 (새 창)</a>
+    <a class="button primary" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}에서 하는 일 보기${EXTERNAL_ICON}</a>
     <p class="hint">미미파는 업무 설명을 따로 만들지 않고 병무청 원문으로 연결해 드려요.</p></section>`;
 }
 
