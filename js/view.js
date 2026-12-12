@@ -178,3 +178,36 @@ export function compareTable(selected, { meta, links, actions = () => '', title,
   return `<p class="scroll-hint">← 표를 좌우로 넘겨 비교하세요. 키보드에서는 표에 초점을 맞추고 방향키를 사용하세요.</p>
     <div class="table-scroll compare-table" role="region" aria-label="특기 비교표 · 방향키로 좌우 스크롤" tabindex="0"><table><caption class="sr-only">공식 자료의 항목별 비교</caption><thead><tr><th scope="col">항목</th>${selected.map(p => `<th scope="col"><span class="meta">${escape(p.군)}</span>${title(p)}<p class="meta">특기코드 ${escape(p.특기코드)}</p>${actions(p)}</th>`).join('')}</tr></thead><tbody>${fields.map(([label, value]) => `<tr><th scope="row">${label}</th>${selected.map(p => `<td data-label="${escape(`${p.군} ${p.특기명}`)}">${cell(p, label, value(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
+
+// 특기가 하는 일: 미미파는 업무 설명을 지어내거나 옮겨 적지 않고 병무청 공식 설명으로 연결한다(docs/00 6장).
+// 육군은 '군사특기임무 및 설명' 목록으로 바로, 나머지 군은 군별 모집안내(같은 이름의 탭이 있음)로 보낸다.
+export const DUTY_LINKS = {
+  육군: ['https://mma.go.kr/conscription/recruit_service/procedure/army/S_board_text.do?gun_gbcd=1&mojip_gbcd=1', '병무청 육군 군사특기임무 및 설명'],
+  해군: ['https://mma.go.kr/contents.do?mc=mma0000537', '병무청 해군 모집안내'],
+  해병: ['https://mma.go.kr/contents.do?mc=mma0000458', '병무청 해병대 모집안내'],
+  공군: ['https://mma.go.kr/contents.do?mc=mma0000465', '병무청 공군 모집안내'],
+};
+export function aboutDuty(position) {
+  const [url, label] = DUTY_LINKS[position.군] ?? [URLS.mma, '병무청 누리집'];
+  const where = position.군 === '육군' ? '목록에서 특기명을 누르면' : '‘군사특기임무 및 설명’ 탭에서 특기명을 누르면';
+  return `<section class="panel detail-about" aria-labelledby="about-title"><h2 id="about-title">이 특기는 어떤 일을 하나요?</h2>
+    <p>병무청 군사특기 설명에 <strong>${escape(position.특기명)}</strong>의 직무개요와 임무, 신체요건이 나와 있어요. ${where} 볼 수 있어요.</p>
+    <a class="button primary" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}에서 하는 일 보기 (새 창)</a>
+    <p class="hint">미미파는 업무 설명을 따로 만들지 않고 병무청 원문으로 연결해 드려요.</p></section>`;
+}
+
+// 상세 화면 맨 위 '한눈에 보기'. 값은 아래 자세히 영역과 같은 원문이고, 항목별 출처는 아래에 그대로 둔다.
+export function glance(position) {
+  const latest = latestSchedules(position.specialty)[0];
+  const period = latest ? `${dateMarkup(latest.접수시작)} ~ ${dateMarkup(latest.접수종료)}` : FALLBACK.unknown;
+  const entry = latest ? [latest.입영시작월, latest.입영종료월].filter((v, i, a) => v?.trim() && a.indexOf(v) === i).map(monthMarkup).join(' ~ ') || FALLBACK.unknown : FALLBACK.unknown;
+  const interview = position.specialty ? flagMarkup(position.specialty.조건?.면접실시여부, '면접실시여부') : FALLBACK.unknown;
+  const tiles = [
+    ['모집구분', position.specialty ? escape(position.모집구분 || FALLBACK.unknown) : FALLBACK.unjoined],
+    [latest ? `접수기간 · ${escape(latest.년도)}년 ${escape(latest.회차)}회차` : '접수기간', period],
+    ['입영 시기', entry],
+    ['면접', interview],
+  ];
+  return `<section class="detail-glance" aria-label="한눈에 보기">${tiles.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}
+    <p class="meta">자료 내 최신 회차 기준이에요. 지금 접수 중이라는 뜻은 아니며, 항목별 출처는 아래에서 볼 수 있어요.</p></section>`;
+}

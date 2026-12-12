@@ -238,6 +238,26 @@ summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
 .compare-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; font-size: .8rem; }
 .compare-actions > a { min-height: 44px; display: inline-flex; align-items: center; }
 .compare-actions .source-footnote { margin-left: auto; }
+/* 특기 상세: 하는 일 → 한눈에 보기 → 자세히 → (접힌) 조건 원문 */
+.detail-hero { margin-bottom: 1.25rem; }
+.detail-about { margin-bottom: 1rem; border-left: 4px solid var(--green); }
+.detail-about h2 { font-size: 1.2rem; color: var(--navy); margin-bottom: .5rem; }
+.detail-about p { line-height: 1.75; word-break: keep-all; }
+.detail-about .button { margin: .9rem 0 .2rem; }
+.detail-glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; margin-bottom: 1.6rem; }
+@media (max-width: 760px) { .detail-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.detail-glance strong .raw { font: inherit; white-space: normal; }
+.detail-glance > div { background: white; border: 1px solid var(--line); border-radius: .9rem; padding: .9rem 1rem; display: grid; gap: .3rem; align-content: start; }
+.detail-glance span { font-size: .8rem; color: var(--muted); font-weight: 650; }
+.detail-glance strong { font-size: 1.02rem; color: var(--navy); line-height: 1.5; word-break: keep-all; }
+.detail-glance strong small, .detail-glance strong .meta { font-weight: 400; }
+.detail-glance > p { grid-column: 1 / -1; margin: 0; }
+.detail-raw > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; cursor: pointer; }
+.detail-raw-title { font-size: 1.15rem; font-weight: 700; color: var(--navy); }
+.detail-raw > summary::after { content: "펼치기 ＋"; margin-left: auto; font-size: .85rem; color: var(--green); font-weight: 650; }
+.detail-raw[open] > summary::after { content: "접기 －"; }
+.detail-raw[open] > summary { margin-bottom: .8rem; }
+.detail-raw-blank { margin-top: 1rem; line-height: 1.7; }
 /* 입대 안내 탭 */
 .guide-toc { display: flex; flex-wrap: wrap; gap: .5rem; margin: -0.5rem 0 2rem; }
 .guide-section { margin-bottom: 2.75rem; }
