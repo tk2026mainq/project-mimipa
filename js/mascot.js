@@ -47,8 +47,8 @@ export function createMascot({ onOpen }) {
   ring.hidden = true;
   document.body.append(ring);
 
-  let reactSeq = 0, lastScrollAt = 0, typeTimer, bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
-  let homeSpot = null, moved = false; // 사용자가 끌어다 놓은 자리
+  let typeTimer, bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
+  let homeSpot = null, moved = false, patrolOut = false; // 사용자가 끌어다 놓은 자리, 보초 걸음으로 나가 있는지
   // 걷는 시간. 평소엔 느긋하게, 화면 안내(투어) 중에는 빠르게 움직여 기다리는 느낌을 줄인다(CSS .mimi.quick과 맞춤).
   const WALK_MS = 1050, QUICK_WALK_MS = 450;
   let walkMs = WALK_MS;
@@ -74,13 +74,10 @@ export function createMascot({ onOpen }) {
       place.timer = setTimeout(() => { root.classList.remove('walking'); land(); }, walkMs);
     }
   }
-  const corners = () => [
-    [innerWidth - SIZE - MARGIN, innerHeight - SIZE - MARGIN],
-    [MARGIN, innerHeight - SIZE - MARGIN],
-    [innerWidth - SIZE - MARGIN, innerHeight * 0.45],
-  ];
+  const homeXY = () => homeSpot ? [homeSpot.x * innerWidth, homeSpot.y * innerHeight] : [innerWidth - SIZE - MARGIN, innerHeight - SIZE - MARGIN];
   function home(instant = false) {
-    const [x, y] = homeSpot ? [homeSpot.x * innerWidth, homeSpot.y * innerHeight] : corners()[0];
+    patrolOut = false;
+    const [x, y] = homeXY();
     place(x, y, instant);
   }
 
@@ -192,7 +189,6 @@ export function createMascot({ onOpen }) {
   // 스크롤하면 그 방향으로 몸을 기울이고, 멈추면 바로 선다.
   let scrollTimer, lastY = scrollY;
   addEventListener('scroll', () => {
-    lastScrollAt = performance.now();
     if (reduceMotion()) return;
     root.classList.toggle('lean-down', scrollY > lastY);
     root.classList.toggle('lean-up', scrollY < lastY);
@@ -218,38 +214,18 @@ export function createMascot({ onOpen }) {
     }, 30000);
   }
 
-  // 사용자 행동에 반응: 대상 근처로 잠깐 다가가 한마디 하고 제자리로 돌아온다.
+  // 사용자 행동에 반응: 자리를 옮기지 않고, 자기 구역에서 대상 쪽을 바라보며 폴짝 뛰고 한마디 한다.
+  // 예전엔 대상 옆까지 걸어갔는데, 화면 여기저기를 오가서 필요할 때 찾기 어렵고 작업에 방해된다는 의견이 있었다.
   function react(el, text, { ms = 3800 } = {}) {
     if (busy || document.body.classList.contains('drawer-open') || document.body.classList.contains('on-landing')) return;
     clearTimeout(reactTimer);
     const r = el?.getBoundingClientRect();
-    const scrolling = performance.now() - lastScrollAt < 400;
-    // 좁은 화면에서는 다가가면 내용을 가리므로 제자리에서 반응만 한다.
-    const visible = !scrolling && innerWidth > 600 && r && r.bottom > 70 && r.top < innerHeight && r.width;
-    if (visible) {
-      const y = Math.min(innerHeight - SIZE - MARGIN, Math.max(80, r.top + r.height / 2 - SIZE / 2));
-      // 본문 양옆에 빈 여백이 있으면 그쪽에 선다(내용을 가리지 않게).
-      const content = document.querySelector('main')?.getBoundingClientRect();
-      const rightGap = content ? innerWidth - content.right : 0, leftGap = content ? content.left : 0;
-      if (content && rightGap > SIZE + 24) place(content.right + (rightGap - SIZE) / 2, y);
-      else if (content && leftGap > SIZE + 24) place((leftGap - SIZE) / 2, y);
-      else {
-        const right = r.right + SIZE + MARGIN * 2 < innerWidth;
-        place(right ? r.right + 10 : r.left - SIZE - 10, y);
-      }
-    }
-    moved = !!visible;
-    mood('happy', 1800 + (visible ? 1050 : 0));
-    // 걸어가는 동안에는 말풍선을 띄우지 않는다(말풍선이 좌우로 튀지 않게). 도착하면 폴짝 뛰며 말한다.
+    if (r?.width && pos) root.classList.toggle('face-left', r.left + r.width / 2 < pos.x + SIZE / 2);
+    mood('happy', 1800);
     hush();
-    const myTurn = ++reactSeq;
-    arrived().then(() => {
-      if (myTurn !== reactSeq) return;
-      root.classList.add('cheer');
-      setTimeout(() => root.classList.remove('cheer'), 700);
-      say(text, { ms });
-      reactTimer = setTimeout(() => { if (!busy && myTurn === reactSeq) { moved = false; home(); } }, ms + 300);
-    });
+    root.classList.add('cheer');
+    setTimeout(() => root.classList.remove('cheer'), 700);
+    say(text, { ms });
   }
 
   function clearHighlight() { ring.hidden = true; target = null; targetSelector = ''; pinned = false; }
@@ -419,16 +395,21 @@ export function createMascot({ onOpen }) {
   addEventListener('hashchange', cancelTour);
   addEventListener('keydown', event => { if (event.key === 'Escape' && busy) { cancelTour(); hush(); } });
 
-  // 한가할 때 정해진 지점(화면 가장자리)만 천천히 오간다. 본문을 가리지 않도록 모서리만 쓴다.
+  // 한가할 때는 자기 구역(기본은 오른쪽 아래, 옮겨 두면 그 자리)에서 보초 서듯 짧게 왔다 갔다만 한다.
+  // 화면을 가로지르지 않으므로 늘 같은 곳에서 찾을 수 있다. 좁은 화면에서는 본문을 가리지 않게 서 있기만 한다.
+  const PATROL_PX = 56, PATROL_MS = 14000;
   function startWander() {
     stopWander();
     if (reduceMotion()) return;
     wanderTimer = setInterval(() => {
-      if (busy || moved || homeSpot || document.hidden || !bubble.hidden || document.body.classList.contains('drawer-open')) return;
-      const spots = corners();
-      const [x, y] = spots[Math.floor(Math.random() * spots.length)];
-      place(x, y);
-    }, 18000);
+      if (busy || moved || document.hidden || !bubble.hidden || document.body.classList.contains('drawer-open')) return;
+      if (innerWidth <= 600) { if (patrolOut) { patrolOut = false; home(); } return; }
+      patrolOut = !patrolOut;
+      if (!patrolOut) return home();
+      const [hx, hy] = homeXY();
+      // 화면 가운데 쪽으로 한 걸음 나갔다가 다음 차례에 돌아온다.
+      place(hx + (hx + SIZE / 2 > innerWidth / 2 ? -PATROL_PX : PATROL_PX), hy);
+    }, PATROL_MS);
   }
   function stopWander() { clearInterval(wanderTimer); }
 
