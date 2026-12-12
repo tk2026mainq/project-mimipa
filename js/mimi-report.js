@@ -80,7 +80,7 @@ export function reportConfirmHtml({ question, shown = '', trace }) {
       <dt>미미 답</dt><dd>${escape(answer)}${more}</dd>
       <dt>함께 가는 것</dt><dd>미미의 원래 답${drops ? `, 검사에서 뺀 문장 ${drops}개와 이유` : ''}, 기기 종류·화면 크기·브라우저, 사이트 버전</dd>
     </dl>
-    <label class="report-confirm-note">무엇이 이상했나요? <span class="hint">(선택)</span>
+    <label class="report-confirm-note"><span>무엇이 이상했나요? <small class="report-optional">(선택)</small></span>
       <textarea data-report-note maxlength="${NOTE_MAX}" rows="2" placeholder="예: 날짜가 빠졌어요, 문장이 어색해요"></textarea></label>
     <div class="report-confirm-actions">
       <button type="submit" class="button primary" data-report-send>보내기</button>

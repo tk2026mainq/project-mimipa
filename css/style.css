@@ -983,3 +983,4 @@ body:not([data-branch]) .invite-mimi [data-hat="army"], body[data-branch="army"]
 .report-confirm-note textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
 .report-confirm-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 @media (max-width: 480px) { .report-confirm-list { grid-template-columns: 1fr; } .report-confirm-list dd { margin-bottom: .3rem; } }
+.report-optional { color: var(--muted); font-weight: 400; }
