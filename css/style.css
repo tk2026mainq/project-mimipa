@@ -256,6 +256,41 @@ summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
 .guide-when > li::marker { color: var(--green); font-weight: 700; }
 .guide-why { padding-left: 1.2rem; display: grid; gap: .4rem; color: #465170; margin: 0; }
 .guide-mimipa ol { padding-left: 1.3rem; display: grid; gap: .35rem; margin: .5rem 0 1rem; }
+/* 처음 오는 사람용 안내(입대 안내 탭 + 시작 화면 아래) */
+.guide-hero h1 { color: var(--navy); }
+.guide-for { list-style: none; padding: 0; margin: 1.1rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.guide-for li { background: white; border: 1px solid var(--line); border-radius: 999px; padding: .35rem .85rem; font-size: .88rem; color: #2b3852; }
+.guide-for li::before { content: "✓ "; color: var(--green); font-weight: 700; }
+.guide-big { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.guide-big > li { position: relative; background: white; border: 1px solid var(--line); border-radius: 1rem; padding: 1.1rem 1.1rem 1rem; box-shadow: 0 2px 10px #1b2a4a0d; }
+.guide-big-no { position: absolute; top: 1rem; right: 1rem; font-size: 2rem; font-weight: 800; line-height: 1; color: #e3e9fb; }
+.guide-big-tag { display: inline-block; font-size: .78rem; font-weight: 700; color: var(--green); background: var(--green-soft); border-radius: 999px; padding: .15rem .6rem; margin-bottom: .5rem; }
+.guide-big h3 { font-size: 1.05rem; color: var(--navy); margin-bottom: .35rem; }
+.guide-big p, .guide-paths p, .guide-faq p { line-height: 1.75; word-break: keep-all; }
+.guide-paths { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.guide-paths article { background: white; border: 1px solid var(--line); border-radius: 1rem; padding: 1.2rem; }
+.guide-paths article + article { border-color: #c3cff5; background: linear-gradient(180deg, #f5f7ff, white); }
+.guide-paths h3 { font-size: 1.05rem; color: var(--navy); margin-bottom: .4rem; }
+.guide-paths ul { margin: .6rem 0 0; padding-left: 1.1rem; color: #465170; font-size: .92rem; display: grid; gap: .2rem; }
+.guide-faq { display: grid; gap: .55rem; }
+.guide-faq details { background: white; border: 1px solid var(--line); border-radius: .9rem; }
+.guide-faq summary { padding: .9rem 1.1rem; font-weight: 700; color: var(--navy); list-style: none; display: flex; align-items: center; gap: .6rem; }
+.guide-faq summary::-webkit-details-marker { display: none; }
+.guide-faq summary::before { content: "Q"; flex: none; width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: .8rem; }
+.guide-faq summary::after { content: "＋"; margin-left: auto; color: var(--muted); }
+.guide-faq details[open] summary::after { content: "－"; }
+.guide-faq details > div { padding: 0 1.1rem 1rem 3.3rem; }
+.landing-more { margin-top: 1.6rem; border: 0; background: none; color: var(--green); font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; min-height: 44px; }
+.landing-more span { display: inline-block; animation: landing-more 1.6s ease-in-out infinite; }
+@keyframes landing-more { 50% { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .landing-more span { animation: none; } }
+.landing-guide { max-width: 960px; margin: 1rem auto 3rem; padding: 2rem clamp(1rem, 3vw, 2rem); background: #ffffffe6; border: 1px solid var(--line); border-radius: 1.4rem; box-shadow: var(--shadow); }
+.landing-guide-head { text-align: center; margin-bottom: 1.6rem; }
+.landing-guide-head h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); color: var(--navy); scroll-margin-top: 1.5rem; }
+.landing-guide-head p { color: var(--muted); margin-top: .5rem; word-break: keep-all; }
+.landing-guide-sub { font-size: 1.1rem; color: var(--navy); margin: 1.8rem 0 .8rem; }
+.landing-guide-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: 1.8rem; }
+@media (max-width: 560px) { .landing-guide-actions .button { width: 100%; } .guide-faq details > div { padding-left: 1.1rem; } }
 @media (min-width: 720px) { .guide-terms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .guide-toc .chip { min-height: 40px; padding: .4rem .9rem; border: 1px solid #d6def6; border-radius: 999px; background: white; color: var(--navy); font: inherit; font-size: .875rem; font-weight: 650; cursor: pointer; }
 .guide-toc .chip:hover { border-color: var(--green); color: var(--green); background: var(--green-soft); }
