@@ -49,16 +49,18 @@ export function createMascot({ onOpen }) {
 
   let typeTimer, bubbleTimer, wanderTimer, reactTimer, idleTimer, busy = false, pos = null, target = null;
   let homeSpot = null, moved = false, patrolOut = false; // 사용자가 끌어다 놓은 자리, 보초 걸음으로 나가 있는지
+  let perchEl = null, perchWatch = null; // 대화창이 열려 있으면 그 창 위쪽 모서리에 선다
   // 걷는 시간. 평소엔 느긋하게, 화면 안내(투어) 중에는 빠르게 움직여 기다리는 느낌을 줄인다(CSS .mimi.quick과 맞춤).
   const WALK_MS = 1050, QUICK_WALK_MS = 450;
   let walkMs = WALK_MS;
   try { homeSpot = JSON.parse(sessionStorage.getItem('mimi.spot') || 'null'); } catch { /* ignore */ }
 
   function land() { root.classList.add('touchdown'); setTimeout(() => root.classList.remove('touchdown'), 380); }
-  function place(x, y, instant = false) {
+  function place(x, y, instant = false, free = false) {
     const prev = pos;
     const maxX = innerWidth - SIZE - MARGIN, maxY = innerHeight - SIZE - MARGIN;
-    pos = { x: Math.max(MARGIN, Math.min(maxX, x)), y: Math.max(MARGIN + 64, Math.min(maxY, y)) };
+    // free: 대화창 모서리에 설 때는 위쪽 여백(헤더 자리) 제한 없이 정확히 그 자리에 선다.
+    pos = free ? { x, y } : { x: Math.max(MARGIN, Math.min(maxX, x)), y: Math.max(MARGIN + 64, Math.min(maxY, y)) };
     const wantInstant = instant || reduceMotion();
     // 즉시 이동(instant) 뒤 첫 걸음이 순간이동하던 버그: 트랜지션을 다시 켜는 것과 위치 변경이
     // 같은 스타일 계산에 묶이면 브라우저가 애니메이션을 건너뛴다. 클래스를 먼저 빼고 리플로를 강제한다.
@@ -149,7 +151,7 @@ export function createMascot({ onOpen }) {
   button.addEventListener('pointermove', event => {
     if (!drag) return;
     const dx = event.clientX - drag.sx, dy = event.clientY - drag.sy;
-    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    if (perchEl || (!dragged && Math.hypot(dx, dy) < 6)) return; // 대화창 모서리에 서 있을 때는 옮기지 않는다
     if (!dragged) { dragged = true; cancelTour(); hush(); clearHighlight(); stopWander(); root.classList.add('held'); mood('surprised', 0); }
     place(drag.ox + dx, drag.oy + dy, true);
   });
@@ -168,7 +170,7 @@ export function createMascot({ onOpen }) {
   });
   // 키보드로도 옮길 수 있게: Alt+방향키
   button.addEventListener('keydown', event => {
-    if (!event.altKey || !event.key.startsWith('Arrow')) return;
+    if (perchEl || !event.altKey || !event.key.startsWith('Arrow')) return;
     event.preventDefault();
     const step = 40, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
     place(pos.x + d[0], pos.y + d[1]);
@@ -247,6 +249,7 @@ export function createMascot({ onOpen }) {
       const widthChanged = Math.abs(innerWidth - lastW) > 2, bigHeight = Math.abs(innerHeight - lastH) > 140;
       lastW = innerWidth; lastH = innerHeight;
       SIZE = innerWidth <= 600 ? 64 : 80;
+      if (perchEl) return perch(true);
       if (!pos || busy) return;
       if (target) return follow();
       if (widthChanged || bigHeight) { if (homeSpot || !moved) home(); else place(pos.x, pos.y); }
@@ -413,6 +416,40 @@ export function createMascot({ onOpen }) {
   }
   function stopWander() { clearInterval(wanderTimer); }
 
+  // 대화창 위쪽 모서리(왼쪽 위)에 발을 딛고 선다. 발바닥은 그림(64칸) 아래에서 5.5칸 위(y≈58.5).
+  // 창이 열릴 때 커지는 애니메이션(transform) 중에도 최종 자리를 쓰도록 offsetLeft/Top(배치 값)을 쓴다.
+  // dy: 휴대폰 시트를 손으로 끌어내리는 중이면 그만큼 같이 내려간다.
+  function perch(instant = false, dy = 0) {
+    if (!perchEl || perchEl.hidden) return;
+    const inset = SIZE <= 64 ? 14 : 18;
+    place(perchEl.offsetLeft + inset, perchEl.offsetTop - Math.round(SIZE * 58.5 / 64) + dy, instant, true);
+    root.classList.remove('face-left');
+  }
+  function quickWalk() {
+    walkMs = QUICK_WALK_MS; root.classList.add('quick');
+    clearTimeout(quickWalk.timer);
+    quickWalk.timer = setTimeout(() => { if (!busy) { walkMs = WALK_MS; root.classList.remove('quick'); } }, QUICK_WALK_MS + 50);
+  }
+  function setOpen(open, panel) {
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', open ? '미미 도우미 대화창 닫기' : '미미 도우미 대화창 열기');
+    perchWatch?.disconnect(); perchWatch = null;
+    if (open) {
+      cancelTour(); clearHighlight(); hush();
+      perchEl = panel ?? null;
+      root.classList.add('perched');
+      quickWalk(); perch();
+      // 휴대폰 키보드가 올라오거나 창 크기가 바뀌면 창 높이가 바뀌므로 따라 선다.
+      if (perchEl && 'ResizeObserver' in window) { perchWatch = new ResizeObserver(() => perch(true)); perchWatch.observe(perchEl); }
+    } else {
+      perchEl = null;
+      root.classList.remove('perched');
+      quickWalk();
+    }
+  }
+  // 대화창에 답이 올라오면 입을 뻥긋하며 기뻐한다.
+  function chatter() { mood('happy', 1400); talk(1200); }
+
   home(true);
   startWander();
   poke();
@@ -428,7 +465,7 @@ export function createMascot({ onOpen }) {
     setBranch, say, hush, point, tour, home, clearHighlight, react, mood,
     setIdleLine(fn) { idleLine = fn; },
     branchLine: branch => LINES[BRANCH_KEY[branch] ?? 'army'],
-    setOpen(open) { button.setAttribute('aria-expanded', String(open)); root.classList.toggle('docked', open); if (open) { cancelTour(); clearHighlight(); hush(); } },
+    setOpen, chatter, perch,
     cancelTour,
     get busy() { return busy; },
   };

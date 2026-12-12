@@ -600,6 +600,7 @@ main.addEventListener('click', event => {
 window.addEventListener('offline', () => { if (ai?.status === 'loading') aiClient.cancel(); });
 document.querySelector('.skip-link').addEventListener('click', event => { event.preventDefault(); main.focus(); main.scrollIntoView(); });
 const drawer = document.querySelector('#assistant-drawer');
+const backdrop = document.querySelector('.drawer-backdrop');
 let mascot;
 function openDrawer() {
   if (!advice) return;
@@ -607,19 +608,59 @@ function openDrawer() {
   drawer.querySelector('.drawer-body').innerHTML = advice.html();
   advice.mount(drawer.querySelector('.drawer-body'));
   drawer.hidden = false;
+  backdrop.hidden = false;
   document.body.classList.add('drawer-open');
   advice.warm();
-  mascot?.setOpen(true);
+  mascot?.setOpen(true, drawer);
   drawer.querySelector('#advice-question')?.focus();
 }
 function closeDrawer() {
   drawer.hidden = true;
+  backdrop.hidden = true;
+  drawer.style.transform = '';
   document.body.classList.remove('drawer-open');
   mascot?.setOpen(false);
   mascot?.home();
   document.querySelector('.mimi-button')?.focus();
 }
 drawer.querySelector('.drawer-close').addEventListener('click', closeDrawer);
+backdrop.addEventListener('click', closeDrawer);
+// 휴대폰 시트: 위쪽 손잡이(머리 줄)를 아래로 끌어내리면 닫힌다. 조금만 끌면 제자리로 돌아간다.
+{
+  const head = drawer.querySelector('.drawer-head');
+  let start = null, dy = 0;
+  head.addEventListener('pointerdown', event => {
+    if (innerWidth > 600 || event.button !== 0 || event.target.closest('button')) return;
+    event.preventDefault();
+    start = event.clientY; dy = 0;
+    head.setPointerCapture(event.pointerId);
+    drawer.classList.add('dragging');
+  });
+  head.addEventListener('pointermove', event => {
+    if (start === null) return;
+    dy = Math.max(0, event.clientY - start);
+    drawer.style.transform = `translateY(${dy}px)`;
+    mascot?.perch(true, dy);
+  });
+  const end = () => {
+    if (start === null) return;
+    start = null;
+    drawer.classList.remove('dragging');
+    if (dy > Math.min(120, drawer.offsetHeight * .25)) { closeDrawer(); return; }
+    drawer.classList.add('settling');
+    drawer.style.transform = '';
+    mascot?.perch();
+    setTimeout(() => drawer.classList.remove('settling'), 220);
+  };
+  head.addEventListener('pointerup', end);
+  head.addEventListener('pointercancel', end);
+}
+// 새 답이 대화에 올라오면 모서리의 미미가 입을 뻥긋한다.
+new MutationObserver(records => {
+  if (drawer.hidden) return;
+  const answered = records.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('.advice-answer, .agent-answer') || n.querySelector?.('.advice-answer, .agent-answer'))));
+  if (answered) mascot?.chatter();
+}).observe(drawer.querySelector('.drawer-body'), { childList: true, subtree: true });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !drawer.hidden) closeDrawer(); });
 const routeKey = () => isHome() ? '' : isSearch() ? 'home' : isProfile() ? 'profile' : location.hash === '#/candidates' ? 'candidates' : location.hash === '#/compare' ? 'compare' : location.hash === '#/guide' ? 'guide' : location.hash.startsWith('#/position/') ? 'detail' : '';
 const TIPS = {
