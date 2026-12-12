@@ -276,7 +276,7 @@ function renderCandidates() {
   const results = ai?.status === 'ready' && ai.key === aiKey() ? blendSimilarity(queryState.results, ai.scores) : queryState.results;
   const visible = filterCandidates(results, conditions);
   const header = `<section class="page-heading compact"><h1>특기 후보 <span class="heading-count">${queryState.status === 'ready' ? `${visible.length}개` : ''}</span></h1><p>${conditions.selected.length ? '고른 전공·자격 중 하나 이상과 연결된 특기예요.' : '선택한 군의 특기 전체예요. 전공·자격을 고르면 관련 후보만 볼 수 있어요.'}</p></section>
-    <section class="condition-bar" aria-label="현재 조건"><dl>${profiles.profiles.length > 1 ? `<div><dt>프로필</dt><dd>${escape(activeName())}</dd></div>` : ''}<div><dt>군</dt><dd>${escape(conditions.branch)}</dd></div><div><dt>전공·자격·면허</dt><dd>${conditions.selected.length ? conditions.selected.map(s => escape(s.name)).join(', ') : '선택 안 함'}</dd></div><div><dt>모집구분</dt><dd>${escape(conditions.recruitment || '전체')}</dd></div></dl><a class="button primary" href="#/search">조건 수정하기</a></section>`;
+    <section class="condition-bar" aria-label="현재 조건"><dl><div><dt>군</dt><dd>${escape(conditions.branch)}</dd></div><div><dt>전공·자격·면허</dt><dd>${conditions.selected.length ? conditions.selected.map(s => escape(s.name)).join(', ') : '선택 안 함'}</dd></div><div><dt>모집구분</dt><dd>${escape(conditions.recruitment || '전체')}</dd></div></dl><a class="button primary" href="#/search">조건 수정하기</a></section>`;
   if (queryState.status === 'loading') return header + '<p class="loading" role="status">선택한 이름의 연결 자료를 불러오고 있습니다.</p>';
   if (queryState.status === 'failed') return header + `<section class="empty panel" role="alert"><h2>연결 자료를 불러오지 못했습니다</h2><p>다시 시도해 주세요. 조회 실패로 지원 가능 여부를 판단할 수 없습니다.</p><button class="button primary" data-query-retry>다시 불러오기</button></section>`;
   if (!results.length) return header + `<section class="empty panel"><h2>확인된 연결 결과가 없습니다</h2><p>${FALLBACK.empty}</p>${official(URLS.search, '병무청 지원가능분야 검색')}<a class="button primary" href="#/search">조건 수정</a></section>`;
@@ -633,8 +633,8 @@ const TOURS = {
   profile: [
     { selector: '#profile-form .segmented', text: '전공·자격·면허 중 무엇을 담을지 골라요.' },
     { selector: '#name-search', text: '여기에 이름을 입력하고 목록에서 고르면 담겨요.' },
-    { selector: '.profile-cart', text: '담은 항목은 여기 모여요. ×로 뺄 수 있어요.' },
     { selector: '.profile-tabs', text: '“새 프로필”로 동생·친구 것이나 다른 경우도 따로 저장하고, 눌러서 바꿔 볼 수 있어요.' },
+    { selector: '.profile-cart', text: '담은 항목은 여기 모여요. ×로 뺄 수 있어요.' },
     { selector: '.cart-submit', text: '다 담았으면 이 버튼으로 특기를 찾아요.' },
   ],
   candidates: [
