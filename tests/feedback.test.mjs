@@ -219,3 +219,16 @@ test('mimi log: auto reports only for filtered, partial, failed turns, a few per
   const off = createMimiReporter({ request: async () => Response.json({ enabled: false }), win: null });
   assert.equal((await off.user({ question: '질문', trace: mimiTrace })).ok, false);
 });
+
+import { reportConfirmHtml } from '../js/mimi-report.js';
+test('mimi log: the confirm step shows what will be sent, escaped, before anything goes out', () => {
+  const html = reportConfirmHtml({ question: '<b>복무기간</b> 알려줘', shown: '자료에 없어요.', trace: mimiTrace });
+  assert.match(html, /이 대화를 보낼까요\?/);
+  assert.match(html, /&lt;b&gt;복무기간&lt;\/b&gt; 알려줘/);
+  assert.match(html, /검사에서 뺀 문장 1개와 이유/);
+  assert.match(html, /프로필·앞 대화·IP는 보내지 않아요/);
+  assert.match(html, /data-report-send/);
+  assert.match(html, /data-report-cancel/);
+  assert.match(reportConfirmHtml({ question: '질문', trace: { drops: [] } }), /정해진 방식으로 넘어간 경우/);
+  assert.doesNotMatch(reportConfirmHtml({ question: '질문', trace: { drops: [] } }), /뺀 문장/);
+});

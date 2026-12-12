@@ -974,3 +974,12 @@ body:not([data-branch]) .invite-mimi [data-hat="army"], body[data-branch="army"]
 .advice-generation-note .report-mimi { min-height: 32px; padding: 0 .2em; font-size: inherit; color: var(--green); }
 .advice-next .report-mimi { color: var(--muted); }
 .report-mimi:disabled { text-decoration: none; cursor: default; }
+.report-confirm { margin-top: .75rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--background); display: grid; gap: .5rem; }
+.report-confirm p { margin: 0; }
+.report-confirm-list { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin: 0; font-size: .9rem; }
+.report-confirm-list dt { color: var(--muted); }
+.report-confirm-list dd { margin: 0; overflow-wrap: anywhere; }
+.report-confirm-note { display: grid; gap: .3rem; font-size: .9rem; }
+.report-confirm-note textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.report-confirm-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 480px) { .report-confirm-list { grid-template-columns: 1fr; } .report-confirm-list dd { margin-bottom: .3rem; } }

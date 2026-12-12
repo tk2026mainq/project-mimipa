@@ -11,10 +11,10 @@ import { RELAY_URL } from './config.js';
 import { buildProfileInsight, profileLabel } from './insight.js';
 import { createAgentTools } from './agent-tools.js';
 import { AGENT_URL, renderAgentAnswer, runAgent } from './agent.js';
-import { createMimiReporter } from './mimi-report.js';
+import { createMimiReporter, reportConfirmHtml } from './mimi-report.js';
 
 const fallbackNote = `<p class="hint advice-generation-note">${FALLBACK_NOTE}</p>`;
-const agentFailedNote = '<p class="hint advice-generation-note">미미가 자연스러운 답을 만들지 못해 정해진 방식으로 찾았어요. <button type="button" class="text-link report-mimi" data-report-mimi>이 대화 보내기</button></p>';
+const agentFailedNote = '<p class="hint advice-generation-note">미미가 자연스러운 답을 만들지 못해 정해진 방식으로 찾았어요. <button type="button" class="text-link report-mimi" data-report-mimi aria-expanded="false">이 대화 보내기</button></p>';
 const FOLLOW_UPS = {
   P01: ['P07', 'P05'], P02: ['P01', 'P03'], P03: ['P05', 'P07'], P04: ['P07', 'P03'], P05: ['P07', 'P03'],
   P06: ['P07', 'P05'], P07: ['P05', 'P03'], P13: ['P07', 'P05'],
@@ -309,14 +309,41 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
     thread.lastElementChild.scrollIntoView({ block: 'nearest' });
   }
 
-  // '이 대화 보내기': 질문·미미의 원래 답·뺀 문장을 의견 저장소로 보낸다(프로필·앞 대화 제외).
-  async function reportTurn(turn, button) {
-    if (!turn?.trace || button.disabled) return;
-    button.disabled = true;
-    button.textContent = '보내는 중…';
-    const result = await reporter.user({ question: turn.question, trace: turn.trace, shown: turn.shown });
-    button.textContent = result.ok ? '보냈어요, 고마워요!' : result.status === 429 ? '조금 뒤에 다시 보내 주세요' : '지금은 보내지 못했어요';
-    button.disabled = result.ok;
+  // '이 대화 보내기': 먼저 보낼 내용을 보여 주는 확인 단계를 띄우고, '보내기'를 눌러야 의견 저장소로 보낸다(프로필·앞 대화 제외).
+  function openReport(turn, button) {
+    const item = button.closest('.advice-thread > li');
+    if (!turn?.trace || button.disabled || !item) return;
+    const open = item.querySelector('[data-report-form]');
+    if (open) return open.querySelector('[data-report-note]').focus();
+    button.setAttribute('aria-expanded', 'true');
+    item.querySelector('.advice-answer').insertAdjacentHTML('beforeend', reportConfirmHtml({ question: turn.question, shown: turn.shown, trace: turn.trace }));
+    const form = item.querySelector('[data-report-form]');
+    form.scrollIntoView({ block: 'nearest' });
+    form.querySelector('[data-report-note]').focus();
+  }
+  function closeReport(item) {
+    item.querySelector('[data-report-form]')?.remove();
+    const button = item.querySelector('[data-report-mimi]');
+    button?.setAttribute('aria-expanded', 'false');
+    button?.focus();
+  }
+  async function sendReport(turn, form) {
+    const send = form.querySelector('[data-report-send]');
+    const status = form.querySelector('[data-report-status]');
+    if (send.disabled) return;
+    send.disabled = true;
+    status.textContent = '보내는 중…';
+    const result = await reporter.user({ question: turn.question, trace: turn.trace, shown: turn.shown, note: form.querySelector('[data-report-note]').value });
+    if (!form.isConnected) return;
+    if (result.ok) {
+      const item = form.closest('.advice-thread > li');
+      const button = item.querySelector('[data-report-mimi]');
+      form.remove();
+      if (button) { button.textContent = '보냈어요, 고마워요!'; button.disabled = true; button.removeAttribute('aria-expanded'); }
+      return;
+    }
+    status.textContent = result.status === 429 ? '조금 전에 여러 번 보내셨어요. 10분쯤 뒤에 다시 보내 주세요.' : '지금은 보내지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
+    send.disabled = false;
   }
 
   function mount(container) {
@@ -333,6 +360,19 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
     root.querySelector('#advice-question').addEventListener('keydown', event => {
       // Enter 전송, Shift+Enter 줄바꿈. 한글 조합 중(isComposing)에는 전송하지 않는다.
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); event.target.form.requestSubmit(); }
+    });
+    root.addEventListener('keydown', event => {
+      const form = event.key === 'Escape' && event.target.closest('[data-report-form]');
+      if (form) { event.stopPropagation(); closeReport(form.closest('.advice-thread > li')); }
+    });
+    // 확인 단계의 '보내기'(Enter 포함). 질문 입력 폼과는 다른 폼이다.
+    root.addEventListener('submit', event => {
+      const form = event.target.closest('[data-report-form]');
+      if (!form) return;
+      event.preventDefault();
+      const item = form.closest('.advice-thread > li');
+      const turn = turns[[...thread.children].indexOf(item)];
+      if (turn) sendReport(turn, form);
     });
     root.querySelector('#advice-form').addEventListener('submit', event => {
       event.preventDefault();
@@ -368,7 +408,9 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
         const last = thread.lastElementChild;
         (last.querySelector('[data-picker-search], [data-option]') || last.querySelector('.advice-answer')).focus();
       } else if (button.hasAttribute('data-report-mimi')) {
-        reportTurn(turn, button);
+        openReport(turn, button);
+      } else if (button.hasAttribute('data-report-cancel')) {
+        closeReport(item);
       } else if (button.hasAttribute('data-structured')) {
         turn.revision++;
         turn.noGenerate = true;
