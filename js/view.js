@@ -161,5 +161,5 @@ export function compareTable(selected, { meta, links, actions = () => '', title,
     ['전공·자격 연결', links],
   ];
   return `<p class="scroll-hint">← 표를 좌우로 넘겨 비교하세요. 키보드에서는 표에 초점을 맞추고 방향키를 사용하세요.</p>
-    <div class="table-scroll compare-table" role="region" aria-label="특기 비교표 · 방향키로 좌우 스크롤" tabindex="0"><table><caption class="sr-only">공식 자료의 항목별 비교</caption><thead><tr><th scope="col">항목</th>${selected.map(p => `<th scope="col"><span class="meta">${escape(p.군)}</span>${title(p)}<p class="meta">특기코드 ${escape(p.특기코드)}</p>${actions(p)}</th>`).join('')}</tr></thead><tbody>${fields.map(([label, value]) => `<tr><th scope="row">${label}</th>${selected.map(p => `<td>${cell(p, label, value(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    <div class="table-scroll compare-table" role="region" aria-label="특기 비교표 · 방향키로 좌우 스크롤" tabindex="0"><table><caption class="sr-only">공식 자료의 항목별 비교</caption><thead><tr><th scope="col">항목</th>${selected.map(p => `<th scope="col"><span class="meta">${escape(p.군)}</span>${title(p)}<p class="meta">특기코드 ${escape(p.특기코드)}</p>${actions(p)}</th>`).join('')}</tr></thead><tbody>${fields.map(([label, value]) => `<tr><th scope="row">${label}</th>${selected.map(p => `<td data-label="${escape(`${p.군} ${p.특기명}`)}">${cell(p, label, value(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
