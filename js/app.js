@@ -7,6 +7,7 @@ import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
 import { createMascot, mimiSvg } from './mascot.js';
 import { renderGuide, guideIntro } from './guide.js';
+import { setupFeedback } from './feedback.js';
 import { escape, URLS, link, official, raw, dateMarkup, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
 
 import { aboutDuty, glance, hasConditionValue } from './view.js'; // 특기 상세 화면(하는 일·한눈에 보기·접힌 원문)
@@ -755,3 +756,4 @@ async function start() {
   }
 }
 start();
+setupFeedback({ isChatOpen: () => !drawer.hidden, mimi: mimiSvg }); // 시연 피드백: 맨 위 안내 줄·푸터 버튼·/feedback 안내(받는 곳이 설정됐을 때만 보임)
