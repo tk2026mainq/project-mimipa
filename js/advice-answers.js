@@ -68,7 +68,9 @@ function fallbackResult(pattern, { branch, targets = [] }, { d1, manifest }) {
   const branchOrTarget = branch || targets[0]?.군;
   const d1Source = source(withDate(d1.meta, URLS.d1), targets[0] ? scope(targets[0]) : '확인 불가');
   const d2Source = source(withDate(manifest.meta, URLS.d2), d2Scope(branchOrTarget));
-  return { body: paragraph(message) + officialLinks(refs), facts: [], allowedLinks: [], footer: endSources(
+  // 특기는 골랐지만 최근 모집 조건 자료에 없는 경우, 왜 답을 못 하는지 먼저 알려 준다.
+  const missing = targets[0] && !targets[0].specialty ? paragraph(`${targets[0].특기명}: ${FALLBACK.unjoined}예요. ${FALLBACK.unjoinedNote}`) : '';
+  return { body: missing + paragraph(message) + officialLinks(refs), facts: [], allowedLinks: [], footer: endSources(
     ...(['P01', 'P02'].includes(pattern) ? [d2Source] : pattern === 'P04' ? [d1Source, d2Source] : [d1Source])
   ) };
 }

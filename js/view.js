@@ -63,7 +63,7 @@ export function sourcesBox(d1, d2) {
 export const sourceFootnote = () => '<a class="source-footnote" href="#data-sources" data-source-link>출처</a>';
 export function scope(position) {
   const rounds = [...new Set((position.specialty?.모집일정 ?? []).map(s => `${s.년도 || FALLBACK.unknown}년 ${s.회차 || FALLBACK.unknown}회차`))];
-  return `${position.군} · ${position.모집구분 || '모집구분 확인 필요'} · ${rounds.join(', ') || '회차 확인 불가'}`;
+  return `${position.군} · ${position.모집구분 || (position.specialty ? '모집구분 확인 필요' : FALLBACK.unjoined)} · ${rounds.join(', ') || '회차 확인 불가'}`;
 }
 export function raw(value, field = '') {
   if (typeof value !== 'string' || !value.trim()) return FALLBACK.unknown;
@@ -80,7 +80,7 @@ export function recruitment(position, d1, d2) {
   return position.specialty ? fact(raw(position.모집구분), d1, scope(position)) : unjoined(position, d1, d2);
 }
 export function unjoined(position, d1, d2) {
-  return `${FALLBACK.unjoined}${source(d1, `${position.군} · 대응하는 모집구분·회차 확인 불가`)}${source(d2, `${position.군} · 적용 회차 미제공`)}${official()}`;
+  return `${FALLBACK.unjoined}<p class="hint">${FALLBACK.unjoinedNote}</p>${source(d1, `${position.군} · 대응하는 모집구분·회차 확인 불가`)}${source(d2, `${position.군} · 적용 회차 미제공`)}${official()}`;
 }
 export function schedule(position, meta, kind = '접수', latest = true, withSource = true) {
   const schedules = latest ? latestSchedules(position.specialty) : position.specialty?.모집일정 ?? [];
@@ -95,12 +95,15 @@ export function schedule(position, meta, kind = '접수', latest = true, withSou
 }
 export const CONDITION_BOUNDS = ['최저', '최고'];
 export const hasConditionValue = values => CONDITION_BOUNDS.some(key => values?.[key]?.trim());
+// 자료에 칸은 있지만 값이 빈 경우. '조건 없음'으로 해석하지 않고 '자료에 값 없음'이라고만 말한다.
+const blankMarkup = () => `<span class="meta blank-value">${FALLBACK.blank}</span>`;
+const boundMarkup = (value, name) => typeof value === 'string' && !value.trim() ? blankMarkup() : raw(value, name);
 export const conditionFallback = name => name === '면접실시여부' ? FALLBACK.interview
   : name === '연간모집여부' ? FALLBACK.annual : FALLBACK.condition;
 
 function flagMarkup(values, field) {
   const codes = [...new Set(CONDITION_BOUNDS.map(key => values?.[key]).filter(value => value?.trim()))];
-  if (!codes.length) return FALLBACK.unknown;
+  if (!codes.length) return values && typeof values === 'object' ? blankMarkup() : FALLBACK.unknown;
   if (codes.length === 1 && ['Y', 'N'].includes(codes[0])) return raw(codes[0], field);
   const label = codes.length > 1 ? '자료 값 불일치' : FALLBACK.unknown;
   return `${label} <small class="meta">원문 ${codes.map(escape).join(' / ')}</small>`;
@@ -116,8 +119,10 @@ export function condition(position, name, meta, withSource = true) {
       if (html.startsWith('자료 값 불일치')) html += `<p class="hint">${FALLBACK.conflict}</p>`;
       else if (html.startsWith(FALLBACK.unknown)) html += `<p class="hint">${conditionFallback(name)}</p>`;
     } else {
-      html = CONDITION_BOUNDS.map(key => `${key}: ${raw(values[key], name)}`).join('<br>');
+      html = CONDITION_BOUNDS.map(key => `${key}: ${boundMarkup(values[key], name)}`).join('<br>');
     }
+  } else if (position.specialty && values && typeof values === 'object' && !isFlag) {
+    html = `${blankMarkup()}<p class="hint">${FALLBACK.blankNote}</p>`;
   }
   return withSource ? fact(html, meta, scope(position)) : html;
 }
@@ -156,10 +161,10 @@ export function rawConditions(position, meta, entries = Object.entries(position.
   if (!entries.length) return withSource ? fact(FALLBACK.condition, meta, scope(position)) + official() : FALLBACK.condition;
   const fieldSource = withSource
     ? `<details class="field-source"><summary>출처·확인일</summary>${source(meta, scope(position))}</details>` : '';
-  return `<p class="hint">항목명과 기준값은 자료 원문입니다. 여부 항목은 예·아니요와 원문을 함께 표시합니다. 코드 의미와 단위는 확인이 필요합니다.</p>
+  return `<p class="hint">항목명과 기준값은 자료 원문입니다. 여부 항목은 예·아니요와 원문을 함께 표시합니다. 코드 의미와 단위는 확인이 필요합니다. 값이 빈 칸은 ‘${FALLBACK.blank}’으로 표시하며, 기준이 없다는 뜻인지는 자료에 나와 있지 않습니다.</p>
     <dl class="raw-conditions">${entries.map(([name, values]) => `<div class="raw-condition"><dt>${escape(name)}</dt><dd>${name.endsWith('여부')
       ? `<div>${flagMarkup(values, name)}${fieldSource}</div>`
-      : CONDITION_BOUNDS.map(key => `<div><span class="meta">${key}</span> ${raw(values?.[key], name)}${fieldSource}</div>`).join('')}</dd></div>`).join('')}</dl>`;
+      : CONDITION_BOUNDS.map(key => `<div><span class="meta">${key}</span> ${boundMarkup(values?.[key], name)}${fieldSource}</div>`).join('')}</dd></div>`).join('')}</dl>`;
 }
 
 export function compareTable(selected, { meta, links, actions = () => '', title, cell = (position, label, html) => html }) {

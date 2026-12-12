@@ -221,3 +221,27 @@ test('Y/N displays are shared by cards, detail and comparison and unknown values
   assert.match(condition(p, '면접실시여부', d1.meta, false), /아니요 <small[^>]*>원문 N/);
   assert.match(condition(p, '문신여부', d1.meta, false), /확인 필요 <small[^>]*>원문 X/);
 });
+
+test('blank condition cells say the data has no value instead of guessing or saying 확인 필요', () => {
+  const p = { 군: '육군', 특기명: '테스트', specialty: { 모집구분: '기술행정병', 모집일정: [{ 년도: '2026', 회차: '1' }], 조건: {
+    신장: { 최저: '', 최고: '' },
+    체중: { 최저: '', 최고: '90' },
+    직업계고모집여부: { 최저: '', 최고: '' },
+  } } };
+  const height = condition(p, '신장', d1.meta, false);
+  assert(height.includes(FALLBACK.blank) && height.includes(FALLBACK.blankNote));
+  assert(!height.includes('조건 없음') && !height.includes('제한 없음'), 'blank is never read as no restriction');
+  const weight = condition(p, '체중', d1.meta, false);
+  assert(weight.includes(`최저: <span class="meta blank-value">${FALLBACK.blank}</span>`) && weight.includes('90'));
+  const detail = rawConditions(p, d1.meta);
+  assert(detail.includes(FALLBACK.blank) && !detail.includes(`최저</span> ${FALLBACK.unknown}`));
+  // 조건 자료와 연결되지 않은 특기는 빈칸 문구가 아니라 기존 실패 문구를 쓴다.
+  assert(condition({ 군: '육군' }, '신장', d1.meta, false).includes(FALLBACK.condition));
+});
+
+test('answers about a specialty missing from recent recruitment data explain why first', async () => {
+  const missing = { 군: '육군', 특기코드: '133.104', 특기명: '155mm사격지휘', specialty: null };
+  const html = await compile('P07', { targets: [missing] });
+  assert(html.includes(`155mm사격지휘: ${FALLBACK.unjoined}`) && html.includes('지원 불가라는 뜻은 아니에요'));
+  assert(html.includes(FALLBACK.schedule), 'the documented fallback message stays');
+});

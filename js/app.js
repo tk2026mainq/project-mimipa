@@ -207,11 +207,11 @@ function renderHome() {
 }
 function compareAside() {
   const items = compared.map(id => positions.find(p => p.id === id)).filter(Boolean);
-  return `<h2>비교함 <span>${items.length} / ${COMPARE_LIMIT}</span></h2>${items.length ? `<ul>${items.map(p => `<li><span><strong>${escape(p.특기명)}</strong><small>${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</small></span>${compareButton(p).replace('비교에서 빼기</button>', '<span aria-hidden="true">×</span></button>').replace('class="button secondary compare-toggle"', 'class="aside-remove compare-toggle"')}</li>`).join('')}</ul>` : '<p class="hint">후보 카드의 ‘비교에 담기’를 누르면 여기에 모여요. 최대 3개까지 담을 수 있어요.</p>'}<a class="button ${items.length >= 2 ? 'primary' : 'secondary'}" href="#/compare">${items.length >= 2 ? `${items.length}개 비교하기` : '비교함 열기'}</a>`;
+  return `<h2>비교함 <span>${items.length} / ${COMPARE_LIMIT}</span></h2>${items.length ? `<ul>${items.map(p => `<li><span><strong>${escape(p.특기명)}</strong><small>${escape(p.군)} · ${escape(p.모집구분 || (p.specialty ? '모집구분 확인 필요' : '최근 모집 자료에 없음'))}</small></span>${compareButton(p).replace('비교에서 빼기</button>', '<span aria-hidden="true">×</span></button>').replace('class="button secondary compare-toggle"', 'class="aside-remove compare-toggle"')}</li>`).join('')}</ul>` : '<p class="hint">후보 카드의 ‘비교에 담기’를 누르면 여기에 모여요. 최대 3개까지 담을 수 있어요.</p>'}<a class="button ${items.length >= 2 ? 'primary' : 'secondary'}" href="#/compare">${items.length >= 2 ? `${items.length}개 비교하기` : '비교함 열기'}</a>`;
 }
 function candidateCard({ position: p, links, aiLabel }) {
   return `<article class="candidate panel ${p.specialty ? '' : 'unjoined-card'}">
-    <div class="card-top"><span class="${p.specialty ? 'tag' : 'meta'}">${p.specialty ? escape(p.모집구분 || FALLBACK.unknown) : '모집구분 확인 필요'}</span></div>
+    <div class="card-top"><span class="${p.specialty ? 'tag' : 'meta'}">${p.specialty ? escape(p.모집구분 || FALLBACK.unknown) : '최근 모집 자료에 없음'}</span></div>
     <h2>${escape(p.특기명)}</h2>
     <div class="match-reasons">${evidenceSummary(links, !conditions.selected.length)}</div>
     ${p.specialty ? `<h3>자료 내 최신 접수기간</h3>${schedule(p, d1.meta, '접수', true, false)}${conditionBadges(p)}`
@@ -241,7 +241,7 @@ function renderCandidates() {
   if (!visible.length) return header + filters + `<section class="empty panel"><h2>이 필터에 해당하는 후보가 없습니다</h2><p>선택한 모집구분이나 조건 정보 필터를 바꾸면 다른 후보를 볼 수 있습니다.</p><button class="button secondary" data-clear-filters>목록 필터 초기화</button></section>`;
   const joined = visible.filter(r => r.position.specialty), unjoined = visible.filter(r => !r.position.specialty);
   return header + `<div class="results-layout"><div class="results-main">` + filters + aiStatus() + `${joined.length ? `<div class="candidate-grid">${joined.map(candidateCard).join('')}</div>` : ''}
-    ${unjoined.length ? `<details class="unjoined-group" ${unjoinedOpen ? 'open' : ''}><summary>모집 조건 정보와 연결되지 않은 후보 ${unjoined.length}개 보기</summary><p class="hint">전공·자격 연결만 확인된 후보입니다. 지원 불가라는 뜻은 아닙니다.</p><div class="candidate-grid">${unjoined.map(candidateCard).join('')}</div></details>` : ''}</div><aside id="compare-aside" class="compare-aside ${compared.length ? '' : 'is-empty'}" aria-label="비교함 미리보기">${compareAside()}</aside></div>${caution()}`;
+    ${unjoined.length ? `<details class="unjoined-group" ${unjoinedOpen ? 'open' : ''}><summary>최근 모집 조건 자료에 없는 후보 ${unjoined.length}개 보기</summary><p class="hint">전공·자격 연결은 확인됐지만 ${FALLBACK.unjoinedNote}</p><div class="candidate-grid">${unjoined.map(candidateCard).join('')}</div></details>` : ''}</div><aside id="compare-aside" class="compare-aside ${compared.length ? '' : 'is-empty'}" aria-label="비교함 미리보기">${compareAside()}</aside></div>${caution()}`;
 }
 function profileEvidence(p, detailed) {
   if (!conditions.selected.length) return '<p class="hint">내 프로필에 담은 항목이 없습니다. <a href="#/profile">전공·자격증·면허 담기</a></p>';
@@ -313,7 +313,7 @@ async function fillStatus(panel, position) {
   if (panel.isConnected && location.hash === route) panel.innerHTML = statusMarkup(data);
 }
 function renderDetail(p) {
-  return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>
+  return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || (p.specialty ? '모집구분 확인 필요' : FALLBACK.unjoined))}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>
     <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>내 프로필과의 연결 근거</h2>${evidenceSlot(p, true)}</section>
     <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">월 단위</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
     <section class="panel detail-panel full-width"><h2>최근 접수현황 <span class="optional">병무청 자료</span></h2><div id="status-content" aria-live="polite"><p>접수현황을 불러오는 중입니다.</p></div></section>
