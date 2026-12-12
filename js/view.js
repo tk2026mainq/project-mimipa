@@ -30,6 +30,16 @@ export function formatKoreanDate(value, includeTime = false) {
   }).formatToParts(date).map(part => [part.type, part.value]));
   return `${formatted.year}년 ${formatted.month}월 ${formatted.day}일${includeTime ? ` ${formatted.hour}:${formatted.minute}` : ''}`;
 }
+// 병무청 자료의 월 값(예: 202702)을 "2027년 2월"로 풀어 쓴다. 형식이 맞지 않으면 원문을 그대로 둔다.
+export function formatYearMonth(value) {
+  const parts = typeof value === 'string' && /^(\d{4})(\d{2})$/.exec(value);
+  if (!parts || Number(parts[2]) < 1 || Number(parts[2]) > 12) return null;
+  return `${parts[1]}년 ${Number(parts[2])}월`;
+}
+export function monthMarkup(value) {
+  const formatted = formatYearMonth(value);
+  return formatted ? `<time datetime="${value.slice(0, 4)}-${value.slice(4)}" title="자료 원문 ${escape(value)}">${formatted}</time>` : raw(value);
+}
 export function dateMarkup(value, includeTime = false) {
   const formatted = formatKoreanDate(value, includeTime);
   return formatted === FALLBACK.unknown ? formatted : `<time datetime="${escape(value)}">${formatted}</time>`;
@@ -75,8 +85,8 @@ export function unjoined(position, d1, d2) {
 export function schedule(position, meta, kind = '접수', latest = true, withSource = true) {
   const schedules = latest ? latestSchedules(position.specialty) : position.specialty?.모집일정 ?? [];
   const fields = kind === '접수' ? ['접수시작', '접수종료'] : ['입영시작월', '입영종료월'];
-  const labels = kind === '접수' ? ['시작', '마감'] : ['시작월', '종료월'];
-  const present = value => kind === '접수' ? dateMarkup(value, true) : raw(value);
+  const labels = kind === '접수' ? ['시작', '마감'] : ['시작', '종료'];
+  const present = value => kind === '접수' ? dateMarkup(value, true) : monthMarkup(value);
   const values = schedules.map(s => `<div class="schedule-entry"><p class="meta">${escape(s.년도 || FALLBACK.unknown)}년 ${escape(s.회차 || FALLBACK.unknown)}회차</p>
     ${fields.map((f, i) => `<div class="schedule-date"><span>${labels[i]}</span><div>${withSource ? fact(present(s[f]), meta, `${position.군} · ${position.모집구분 || FALLBACK.unknown} · ${s.년도 || FALLBACK.unknown}년 ${s.회차 || FALLBACK.unknown}회차`) : present(s[f])}</div></div>`).join('')}
     ${fields.some(f => kind === '접수' ? formatKoreanDate(s[f], true) === FALLBACK.unknown : !s[f]?.trim()) ? `<p class="hint">${FALLBACK.schedule}</p>` : ''}</div>`);
@@ -156,7 +166,7 @@ export function compareTable(selected, { meta, links, actions = () => '', title,
   const fields = [
     ['모집구분', p => p.specialty ? raw(p.모집구분) : `${FALLBACK.unjoined}${official(URLS.requirements, '병무청 지원요건 검색')}`],
     ['접수기간 · 자료 내 최신', p => schedule(p, meta, '접수', true, false)],
-    ['입영시기 · 원문 월', p => schedule(p, meta, '입영', true, false)],
+    ['입영시기', p => schedule(p, meta, '입영', true, false)],
     ...['면접실시여부', '연간모집여부', '신체등급코드', '신장', '체중'].map(name => [name, p => condition(p, name, meta, false)]),
     ['전공·자격 연결', links],
   ];

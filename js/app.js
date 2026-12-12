@@ -1,6 +1,6 @@
 import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, enterSuggestion, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
-import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate } from './status.js';
+import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate, formatStatusMonth } from './status.js';
 import { createSimilarityClient } from './ai.js';
 import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
@@ -285,10 +285,12 @@ function loadStatus(position) {
 const seoulDate = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
 });
+// 시작일이 올바른 날짜일 때만 끝 날짜에서 같은 연도를 생략한다.
+const validStatusYear = value => formatStatusDate(value) !== value ? value : '';
 function statusPeriod(row, today) {
   const phase = getStatusPhase(row, today);
   const badge = phase === '접수 중' ? 'badge verified' : phase === '마감' ? 'badge neutral' : 'badge';
-  return `${raw(formatStatusDate(row.접수시작))} ~ ${raw(formatStatusDate(row.접수종료))}${phase ? ` <span class="${badge}">${escape(phase)}</span>` : ''}`;
+  return `${raw(formatStatusDate(row.접수시작))} ~ ${raw(formatStatusDate(row.접수종료, validStatusYear(row.접수시작)))}${phase ? ` <span class="${badge}">${escape(phase)}</span>` : ''}`;
 }
 function statusMarkup(data) {
   const menu = link(STATUS_PAGE, '병무청 군지원 메뉴');
@@ -301,7 +303,7 @@ function statusMarkup(data) {
   return `<div class="table-scroll status-table" role="region" aria-label="회차별 접수현황" tabindex="0"><table>
     <caption class="sr-only">회차별 모집인원과 접수현황</caption>
     <thead><tr><th scope="col">년도·회차</th><th scope="col">접수기간</th>${fields.map(field => `<th scope="col">${field}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(row => `<tr><th scope="row">${raw(row.년도)} · ${raw(row.회차)}</th><td>${statusPeriod(row, today)}</td>${fields.map(field => `<td>${raw(row[field])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <tbody>${rows.map(row => `<tr><th scope="row">${/^\d{4}$/.test(row.년도 ?? '') && /^\d+$/.test(row.회차 ?? '') ? `${escape(row.년도)}년 ${escape(row.회차)}회차` : `${raw(row.년도)} · ${raw(row.회차)}`}</th><td>${statusPeriod(row, today)}</td>${fields.map(field => `<td>${raw(field === '입영월' ? formatStatusMonth(row[field]) : row[field])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="meta">조회 시각(한국시간) ${dateMarkup(data.fetchedAt, true)} · 출처 ${link(STATUS_SOURCE, '병무청 모집병 군지원 접수현황')} · ${menu}</p>
     <p class="hint">지원율은 병무청 자료 원문 값이며 합격 가능성을 뜻하지 않습니다. 자료에는 마감된 회차도 포함되며, 최근 3개 회차만 표시합니다.</p>`;
 }
@@ -313,7 +315,7 @@ async function fillStatus(panel, position) {
 function renderDetail(p) {
   return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || '모집구분 확인 필요')}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>
     <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>내 프로필과의 연결 근거</h2>${evidenceSlot(p, true)}</section>
-    <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">자료 원문 월</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
+    <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">월 단위</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
     <section class="panel detail-panel full-width"><h2>최근 접수현황 <span class="optional">병무청 자료</span></h2><div id="status-content" aria-live="polite"><p>접수현황을 불러오는 중입니다.</p></div></section>
     <section class="panel detail-panel full-width"><h2>모집 조건 원문</h2>${rawConditions(p, d1.meta)}</section>
     <section class="panel detail-panel full-width"><h2>업무 설명</h2><p>${FALLBACK.work}</p>${official(URLS.mma, '병무청 홈페이지 · 군별 모집안내에서 특기명 확인')}</section></div>${caution()}`;
