@@ -332,9 +332,12 @@ summary { cursor: pointer; min-height: 44px; padding-block: .5rem; }
   .source-box li { flex-direction: column; }
   .filter-summary .tags { flex-basis: 100%; }
   .candidate-grid { gap: 1rem; }
-  .compare-table { scroll-padding-left: 0; }
-  .compare-table tr > th:first-child { position: static; min-width: 100px; width: 100px; max-width: 100px; }
-  .compare-table th, .compare-table td { min-width: 260px; }
+  /* 휴대폰 비교표: 항목 이름 칸을 좁게 고정하고, 군사특기 한 칸이 화면 폭에 딱 맞게 넘어가게 한다.
+     옆으로 넘겨도 어떤 항목인지(왼쪽)와 어느 군사특기인지(칸 위 작은 이름)가 늘 보인다. */
+  .compare-table { scroll-snap-type: x mandatory; scroll-padding-left: 90px; }
+  .compare-table th, .compare-table td { --col: calc(100vw - 2.25rem - 92px); min-width: var(--col); width: var(--col); max-width: var(--col); padding: .9rem; scroll-snap-align: start; }
+  .compare-table tr > th:first-child { position: sticky; left: 0; z-index: 2; min-width: 90px; width: 90px; max-width: 90px; padding: .9rem .5rem; font-size: .75rem; word-break: keep-all; scroll-snap-align: none; box-shadow: 1px 0 0 var(--line); }
+  .compare-table tr:has(td + td) td::before { content: attr(data-label); display: block; margin-bottom: .35rem; font-size: .72rem; font-weight: 700; color: var(--muted); word-break: keep-all; }
   .raw-condition dd { gap: .65rem; }
 }
 
