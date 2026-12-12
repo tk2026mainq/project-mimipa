@@ -7,7 +7,11 @@ export const SYSTEM_PROMPT = `병무청 공식 자료를 바탕으로 입대를 
 코드 블록 없이 JSON 객체 하나만 반환하세요. answer는 답변 문자열, usedFactIds는 실제 인용한 ID의 중복 없는 배열입니다.
 chart는 선택 사항입니다. 포함할 때는 type(bar, range, timeline, list 중 하나), factIds(그림에 쓸 사실 ID 배열), title(짧은 제목)만 쓰세요. 수치, 좌표, HTML을 생성하지 마세요.`;
 
+import { AGENT_MAX_BYTES, agentRequestBody, cleanModelParts, validAgentPayload } from './agent.mjs';
+
 const MAX_BYTES = 32 * 1024;
+// 같은 사람이 대화형 답변 한 건에 여러 번(도구 차례마다) 부르므로 IP당 분당 한도를 넉넉히 둔다.
+export const PER_IP_PER_MINUTE = 30;
 const textField = (value, max) => typeof value === 'string' && value.trim() && value.length <= max;
 function validPayload(p) {
   if (!p || !textField(p.question, 300) || (typeof p.pattern !== 'string' || !/^P(0[1-9]|1[0-3])$/.test(p.pattern)) ||
@@ -19,8 +23,8 @@ function validPayload(p) {
     p.allowedLinks.every(url => textField(url, 500) && /^https:\/\//.test(url));
 }
 
-async function readPayload(request) {
-  if (Number(request.headers.get('Content-Length')) > MAX_BYTES) throw new RangeError();
+async function readPayload(request, maxBytes = MAX_BYTES) {
+  if (Number(request.headers.get('Content-Length')) > maxBytes) throw new RangeError();
   const reader = request.body?.getReader();
   if (!reader) throw new SyntaxError();
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -30,7 +34,7 @@ async function readPayload(request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BYTES) {
+      if (size > maxBytes) {
         void reader.cancel().catch(() => {});
         throw new RangeError();
       }
@@ -67,21 +71,24 @@ export function createRelay(upstream = fetch, now = Date.now) {
     }
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const count = counts.get(ip) || 0;
-    if (count >= 10 || (!count && counts.size >= 4096)) return reply(429);
+    if (count >= PER_IP_PER_MINUTE || (!count && counts.size >= 4096)) return reply(429);
     counts.set(ip, count + 1);
+    // 대화형(도구 호출) 모드는 주소에 ?agent=1을 붙여 부른다. 도구 결과가 들어가므로 본문 한도가 더 크다.
+    const agent = new URL(request.url).searchParams.get('agent') === '1';
     let payload;
-    try { payload = await readPayload(request); }
+    try { payload = await readPayload(request, agent ? AGENT_MAX_BYTES : MAX_BYTES); }
     catch (error) { return reply(error instanceof RangeError ? 413 : 400); }
-    if (!validPayload(payload)) return reply(400);
+    if (agent ? !validAgentPayload(payload) : !validPayload(payload)) return reply(400);
     if (!env.LLM_API_KEY) return reply(503);
     const model = env.LLM_MODEL?.trim() || 'gemini-3.5-flash-lite';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    if (agent) return relayAgent(upstream, url, env.LLM_API_KEY, payload, reply);
     const { question, pattern, facts, allowedLinks } = payload;
     // 출처·확인일은 앱이 답변 아래에 붙인다. 모델에 주면 날짜를 섞어 쓰는 오류가 생겨 label·value만 보낸다.
     const input = { question, pattern, facts: facts.map(({ id, label, value }) => ({ id, label, value })) };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 7500);
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const result = await upstream(url, {
         method: 'POST', signal: controller.signal, redirect: 'error',
         headers: { 'x-goog-api-key': env.LLM_API_KEY, 'content-type': 'application/json' },
@@ -107,5 +114,26 @@ export function createRelay(upstream = fetch, now = Date.now) {
     } catch { return reply(502); }
     finally { clearTimeout(timer); }
   };
+}
+// 대화형 모드: 모델 응답 한 차례를 그대로(도구 호출 또는 답변 글) 돌려준다. 도구 실행과 다음 차례는 앱이 맡는다.
+async function relayAgent(upstream, url, key, payload, reply) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 11000);
+  try {
+    const result = await upstream(url, {
+      method: 'POST', signal: controller.signal, redirect: 'error',
+      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify(agentRequestBody(payload)),
+    });
+    if (result.status === 429) return reply(429);
+    if (!result.ok) return reply(502);
+    const message = await result.json();
+    const candidate = message.candidates?.[0];
+    if (message.promptFeedback?.blockReason || candidate?.finishReason !== 'STOP') return reply(502);
+    const parts = cleanModelParts(candidate.content?.parts);
+    if (!parts) return reply(502);
+    return reply(200, { parts });
+  } catch { return reply(502); }
+  finally { clearTimeout(timer); }
 }
 export default { fetch: createRelay() };

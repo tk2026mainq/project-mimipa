@@ -7,7 +7,7 @@ import { createRelay } from '../relay/worker.mjs';
 
 const handle = createRelay();
 let windowStart = 0, total = 0;
-const GLOBAL_PER_MINUTE = 60;
+const GLOBAL_PER_MINUTE = 150; // 대화형 답변은 한 질문에 1~4번 부른다.
 
 async function relay(request) {
   const self = new URL(request.url).origin;

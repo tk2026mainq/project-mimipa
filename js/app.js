@@ -629,7 +629,7 @@ async function start() {
     if (d1.meta.complete !== true || manifest.meta.complete !== true || manifest.version !== 2) throw new Error('완성 사본 필요');
     positions = createCatalog(d1, manifest, report);
     profileQueries = createProfileQueries(positions, (branch, item) => store.lookup(manifest, branch, item), querySettled);
-    advice = createAdviceScreen({ d1, manifest, store, positions, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }), onTour: startTour, onQuestion: question => { suggestFromQuestion(question); } }, adviceCatalog(d1, positions), aiClient);
+    advice = createAdviceScreen({ d1, manifest, store, positions, loadStatus, profile: () => ({ branch: conditions.branch, selected: [...conditions.selected] }), onTour: startTour, onQuestion: question => { suggestFromQuestion(question); } }, adviceCatalog(d1, positions), aiClient);
     readProfile(); updateProfileCount();
     compared = readCompare();
     mascot = createMascot({ onOpen: () => (drawer.hidden ? openDrawer() : closeDrawer()) });

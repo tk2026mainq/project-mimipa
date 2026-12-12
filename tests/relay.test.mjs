@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import worker, { createRelay, SYSTEM_PROMPT } from '../relay/worker.mjs';
+import worker, { createRelay, SYSTEM_PROMPT, PER_IP_PER_MINUTE } from '../relay/worker.mjs';
 
 const origin = 'https://example.test';
 const env = { ALLOWED_ORIGINS: 'https://another.test, ' + origin, LLM_API_KEY: 'mock-only' };
@@ -73,7 +73,7 @@ test('relay sends only selected fields to the configured Gemini model and return
 test('per-IP quota resets after one minute and upstream errors stay generic', async () => {
   let clock = 100;
   const handle = createRelay(() => new Response('upstream body', { status: 401 }), () => clock);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < PER_IP_PER_MINUTE; i++) {
     const res = await handle(request(), env);
     assert.equal(res.status, 502); assert.equal(await res.text(), '');
   }

@@ -3,16 +3,16 @@ import { RELAY_URL } from './config.js';
 export const FALLBACK_NOTE = '자연스러운 답변을 만들지 못해 기본 답변을 보여 드려요';
 const citation = /\[(f[1-9]\d*)\]/g;
 const forbidden = /합격|지원\s*불가|지원할\s*수\s*없|확실히|보장/;
-const compact = text => text.replace(/[\s,]/g, '');
+export const compact = text => text.replace(/[\s,]/g, '');
 
 // Keep a date, time, percentage or signed decimal together. A matching digit in a
 // different date, code or unit is insufficient evidence for the whole expression.
-const number = /\d{4}\s*년\s*\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?(?:\s+\d{1,2}:\d{2})?|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,4}(?:\s*[-/.]\s*\d{1,2}){2}|\d{1,2}:\d{2}(?::\d{2})?|[+−-]?\d+(?:(?:,|[ \u00a0])\d{3})*(?:\.\d+)?(?:\s*(?:퍼센트|프로|포인트|회차|개월|시간|킬로그램|센티미터|cm|kg|[%％년월일시분명개점급배]))?/gi;
-const writtenCount = /(?:[영공일이삼사오육칠팔구십백천만억]+|하나|둘|셋|넷|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:퍼센트|프로|개월|시간|명|개|회차|번|차례|곳|배|점|급)(?=[은는이가의을를와과에입예이\s.,!?]|$)/g;
+export const number = /\d{4}\s*년\s*\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?(?:\s+\d{1,2}:\d{2})?|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,4}(?:\s*[-/.]\s*\d{1,2}){2}|\d{1,2}:\d{2}(?::\d{2})?|[+−-]?\d+(?:(?:,|[ \u00a0])\d{3})*(?:\.\d+)?(?:\s*(?:퍼센트|프로|포인트|회차|개월|시간|킬로그램|센티미터|cm|kg|[%％년월일시분명개점급배]))?/gi;
+export const writtenCount = /(?:[영공일이삼사오육칠팔구십백천만억]+|하나|둘|셋|넷|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:퍼센트|프로|개월|시간|명|개|회차|번|차례|곳|배|점|급)(?=[은는이가의을를와과에입예이\s.,!?]|$)/g;
 
 // A date may be quoted without the time. Ordinary counts can also be quoted
 // without their counter. Never peel digits out of a date, code or percentage.
-function supportedNumbers(value) {
+export function supportedNumbers(value) {
   const tokens = (value.match(number) || []).map(compact);
   const supported = new Set(tokens);
   for (const token of tokens) {

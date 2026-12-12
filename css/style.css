@@ -768,3 +768,24 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 /* 접수현황 표: 날짜·이름이 글자 중간에서 줄바꿈되지 않게 */
 .status-table td, .status-table th { word-break: keep-all; overflow-wrap: normal; }
 .status-table td:nth-of-type(4), .status-table td:nth-of-type(4) .raw { white-space: nowrap; }
+
+/* 미미 대화형 답변: 앱이 병무청 자료에서 넣은 값은 파란 글씨로 구분한다 */
+.agent-text p { line-height: 1.8; }
+.agent-text p + p, .agent-text ul + p, .agent-text p + ul { margin-top: .5rem; }
+.agent-text ul { margin: .4rem 0; padding-left: 1.2rem; }
+.agent-text li + li { margin-top: .2rem; }
+.fact-value { color: var(--green); font-weight: 700; background: #e6ecfd; border-radius: .3rem; padding: 0 .2rem; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.agent-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; }
+.agent-chips a { text-decoration: none; }
+.agent-answer .official-link { margin: .6rem 0 0; }
+.agent-facts { margin: .8rem 0 .4rem; font-size: .88rem; }
+.agent-facts summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.agent-facts ul { margin: .4rem 0; padding-left: 1.1rem; }
+.agent-answer > .meta { display: block; margin-top: .5rem; }
+.agent-progress { display: flex; align-items: center; gap: .55rem; color: var(--muted); }
+.agent-dots { display: inline-flex; gap: .2rem; }
+.agent-dots i { width: .4rem; height: .4rem; border-radius: 50%; background: var(--green); opacity: .3; animation: agent-dot 1.2s infinite ease-in-out; }
+.agent-dots i:nth-child(2) { animation-delay: .2s; }
+.agent-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes agent-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-.15rem); } }
+@media (prefers-reduced-motion: reduce) { .agent-dots i { animation: none; opacity: .7; } }
