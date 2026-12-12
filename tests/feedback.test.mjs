@@ -78,7 +78,7 @@ test('rejects other sites, wrong types, bad lengths; honeypot is silently droppe
   assert.equal((await handle(post({ ...good, message: '짧음' }), env({ CLIENT_IP: 'a' }))).status, 400);
   assert.equal((await handle(post({ ...good, message: '가'.repeat(501) }), env({ CLIENT_IP: 'b' }))).status, 400);
   assert.equal((await handle(post({ ...good, name: '가'.repeat(21) }), env({ CLIENT_IP: 'c' }))).status, 400);
-  assert.equal((await handle(post('x'.repeat(20000)), env({ CLIENT_IP: 'd' }))).status, 413);
+  assert.equal((await handle(post('x'.repeat(30000)), env({ CLIENT_IP: 'd' }))).status, 413);
   assert.equal((await handle(post({ ...good, website: 'http://spam' }), env({ CLIENT_IP: 'e' }))).status, 200);
   assert.equal((await handle(post(good), env({ FEEDBACK_GITHUB_TOKEN: '' }))).status, 503);
   assert.equal(spy.calls.length, 0);
@@ -167,4 +167,54 @@ test('invite address: /feedback or ?feedback, nothing else', () => {
   assert.equal(isInviteUrl({ pathname: '/', search: '?feedback' }), true);
   assert.equal(isInviteUrl({ pathname: '/', search: '' }), false);
   assert.equal(isInviteUrl({ pathname: '/feedbackx', search: '?x=1' }), false);
+});
+
+import { mimiIssue, MIMI_PER_IP, MIMI_REASONS } from '../relay/feedback.mjs';
+import { buildMimiReport, shouldAutoReport, createMimiReporter, AUTO_LIMIT } from '../js/mimi-report.js';
+import { DROP_REASONS } from '../js/agent.js';
+
+const mimiTrace = { outcome: 'filtered', status: 200, rounds: 2, retried: true,
+  calls: [{ name: 'search_specialties', args: { query: '@someone' } }], raw: '육군은 {v7}개월이에요. ```x``` ~~~', drops: [{ sentence: '육군은 {v7}개월이에요.', reason: 'placeholder' }] };
+
+test('mimi log: page report passes the server check and becomes a readable issue', async () => {
+  assert.deepEqual(Object.keys(DROP_REASONS).sort(), Object.keys(MIMI_REASONS).sort(), 'page and server reason lists match');
+  const report = buildMimiReport({ question: '복무기간 @everyone 알려줘', trace: mimiTrace, context });
+  assert.equal(report.calls[0], 'search_specialties', 'only tool names are sent, not their arguments');
+  const issue = mimiIssue(report);
+  assert.match(issue.title, /^\[미미 기록·걸러짐\] 복무기간 @​everyone 알려줘/);
+  assert.match(issue.text, /- \*\*받지 않은 자리표시\(자료 없이 숫자 칸을 씀\)\*\*: 육군은 \\\{v7\\\}개월이에요\\\./);
+  assert.match(issue.text, /다시 쓰게 함: 예 · Gemini 차례 2번 · 부른 도구: search_specialties/);
+  assert.match(issue.text, /<details><summary>미미\(Gemini\)의 원래 답<\/summary>\n\n~~~text\n육군은 \{v7\}개월이에요\. ```x``` ~~\n~~~/);
+  assert.match(mimiIssue({ ...report, trigger: 'user', note: '이상해요 고쳐 주세요' }).title, /^\[미미 기록·보낸 대화\]/);
+  assert.match(mimiIssue({ ...report, outcome: 'answer' }).title, /^\[미미 기록·일부 걸러짐\]/);
+  for (const bad of [{ trigger: 'x' }, { question: '' }, { outcome: 'hacked' }, { drops: [{ reason: 'x', sentence: '' }] }, { calls: ['rm -rf'] }, { raw: 'a'.repeat(4001) }]) {
+    assert.equal(mimiIssue({ ...report, ...bad }), null, JSON.stringify(bad).slice(0, 40));
+  }
+  const spy = upstreamSpy();
+  let time = 5_000_000;
+  const handle = createFeedback(spy, () => time);
+  assert.equal((await handle(post(report), env())).status, 200);
+  assert.match(JSON.parse(spy.calls[0].init.body).title, /미미 기록/);
+  for (let i = 1; i < MIMI_PER_IP; i++) await handle(post(report), env());
+  assert.equal((await handle(post(report), env())).status, 429, 'mimi logs have their own per-IP cap');
+  assert.equal((await handle(post(good), env())).status, 200, 'and do not use up the person\'s feedback quota');
+});
+
+test('mimi log: auto reports only for filtered, partial, failed turns, a few per tab', async () => {
+  assert.equal(shouldAutoReport({ outcome: 'answer', drops: [] }), false);
+  assert.equal(shouldAutoReport({ outcome: 'answer', drops: [{}] }), true);
+  assert.equal(shouldAutoReport({ outcome: 'filtered', drops: [] }), true);
+  assert.equal(shouldAutoReport({ outcome: 'error', status: 502, drops: [] }), true);
+  assert.equal(shouldAutoReport({ outcome: 'error', status: 'network', drops: [] }), false, 'offline is not reported');
+  assert.equal(shouldAutoReport({ outcome: 'cancelled', drops: [] }), false);
+  const sent = [];
+  const request = async (url, init) => { if (!init?.method) return Response.json({ enabled: true }); sent.push(JSON.parse(init.body)); return Response.json({ ok: true }); };
+  const reporter = createMimiReporter({ request, win: null });
+  for (let i = 0; i < AUTO_LIMIT + 2; i++) await reporter.auto({ question: '질문', trace: mimiTrace });
+  assert.equal(sent.length, AUTO_LIMIT);
+  assert.equal(await reporter.auto({ question: '질문', trace: { outcome: 'answer', drops: [] } }), null);
+  assert.equal((await reporter.user({ question: '질문', trace: mimiTrace })).ok, true, 'manual sends are not capped by the auto limit');
+  assert.equal(sent.at(-1).trigger, 'user');
+  const off = createMimiReporter({ request: async () => Response.json({ enabled: false }), win: null });
+  assert.equal((await off.user({ question: '질문', trace: mimiTrace })).ok, false);
 });
