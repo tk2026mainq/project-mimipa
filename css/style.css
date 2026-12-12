@@ -303,9 +303,12 @@ div.advice-facts { padding-inline-start: 0; }
 .advice-form textarea { min-height: 5rem; }
 .advice-form .button { justify-self: end; }
 @media (max-width: 420px) {
-  .site-header nav { flex-wrap: wrap; justify-content: flex-start; }
-  .site-header nav a { padding-inline: .5rem; }
+  /* 좁은 화면: 메뉴 5개를 한 줄에 둔다. 더 좁으면 글자를 줄이고, 그래도 모자라면 띄어쓰기 자리에서만 두 줄로 접는다. */
+  .site-header nav { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+  .site-header nav a { flex: 0 1 auto; padding-inline: .25rem; font-size: .8125rem; gap: .25rem; white-space: nowrap; }
 }
+@media (max-width: 380px) { .site-header nav a { padding-inline: .2rem; font-size: .75rem; } }
+@media (max-width: 340px) { .site-header nav a { white-space: normal; word-break: keep-all; text-align: center; line-height: 1.2; } }
 
 .advice-chart { margin: 1rem 0; padding: 1rem; border: 1px solid var(--line, #e1e6ef); border-radius: .6rem; }
 .advice-chart figcaption, .advice-chart caption { font-weight: 700; text-align: left; padding-bottom: .5rem; }
