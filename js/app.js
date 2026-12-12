@@ -365,7 +365,7 @@ function render(focus = true) {
   } else main.innerHTML = notFound();
   document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === active ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   updateCompare();
-  document.title = `${main.querySelector('h1')?.textContent || '군 보직 후보 비교'} | 미미파`;
+  document.title = `${main.querySelector('h1')?.textContent || '군 특기 후보 비교'} | 미미파`;
   if (focus) { const h = main.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus(); } window.scrollTo(0, 0); }
   else {
     let next = focusSelector ? main.querySelector(focusSelector) : null;
