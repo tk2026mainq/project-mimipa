@@ -850,6 +850,22 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .drawer-body .advice-composer .button { min-height: 44px; padding-inline: 1rem; border-radius: .7rem; }
 .drawer-body .advice-composer .hint { margin: 0 .15rem; font-size: .72rem; line-height: 1.45; }
 
+/* 휴대폰: 아래에서 올라오는 시트. 위쪽만 둥글고, 뒤 화면은 어둡게 덮어 누르면 닫힌다.
+   위 손잡이를 아래로 끌어내려도 닫힌다(js/app.js). 미미는 시트 위 모서리에 선다. */
+@media (max-width: 600px) {
+  .assistant-drawer { left: 0; right: 0; bottom: 0; width: auto; height: min(86vh, calc(100vh - 104px)); height: min(86dvh, calc(100dvh - 104px)); border-width: 1px 0 0; border-radius: 1.25rem 1.25rem 0 0; transform-origin: bottom center; animation: sheet-in .25s ease-out; box-shadow: 0 -10px 40px #1b2a4a33; }
+  .assistant-drawer.dragging { animation: none; transition: none; }
+  .assistant-drawer.settling { transition: transform .2s ease-out; }
+  .assistant-drawer .drawer-head, body[data-branch] .assistant-drawer .drawer-head { position: relative; padding-top: 1.15rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .drawer-head::before { content: ""; position: absolute; top: .45rem; left: 50%; width: 2.6rem; height: .3rem; border-radius: 1rem; background: #d3d9e4; transform: translateX(-50%); }
+  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 44; background: #1b2a4a59; animation: fade-in .2s ease-out; }
+  .drawer-backdrop[hidden] { display: none; }
+  body.drawer-open { overflow: hidden; }
+}
+@keyframes sheet-in { from { transform: translateY(40%); opacity: .4; } }
+@keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .assistant-drawer, .drawer-backdrop { animation: none; } }
+
 /* 접수현황 표: 날짜·이름이 글자 중간에서 줄바꿈되지 않게 */
 .status-table td, .status-table th { word-break: keep-all; overflow-wrap: normal; }
 .status-table td:nth-of-type(4), .status-table td:nth-of-type(4) .raw { white-space: nowrap; }
@@ -874,19 +890,3 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .agent-dots i:nth-child(3) { animation-delay: .4s; }
 @keyframes agent-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-.15rem); } }
 @media (prefers-reduced-motion: reduce) { .agent-dots i { animation: none; opacity: .7; } }
-
-/* 휴대폰: 아래에서 올라오는 시트. 위쪽만 둥글고, 뒤 화면은 어둡게 덮어 누르면 닫힌다.
-   위 손잡이를 아래로 끌어내려도 닫힌다(js/app.js). 미미는 시트 위 모서리에 선다. */
-@media (max-width: 600px) {
-  .assistant-drawer { left: 0; right: 0; bottom: 0; width: auto; height: min(86vh, calc(100vh - 104px)); height: min(86dvh, calc(100dvh - 104px)); border-width: 1px 0 0; border-radius: 1.25rem 1.25rem 0 0; transform-origin: bottom center; animation: sheet-in .25s ease-out; box-shadow: 0 -10px 40px #1b2a4a33; }
-  .assistant-drawer.dragging { animation: none; transition: none; }
-  .assistant-drawer.settling { transition: transform .2s ease-out; }
-  .drawer-head { position: relative; padding-top: 1.1rem; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .drawer-head::before { content: ""; position: absolute; top: .45rem; left: 50%; width: 2.6rem; height: .3rem; border-radius: 1rem; background: #d3d9e4; transform: translateX(-50%); }
-  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 44; background: #1b2a4a59; animation: fade-in .2s ease-out; }
-  .drawer-backdrop[hidden] { display: none; }
-  body.drawer-open { overflow: hidden; }
-}
-@keyframes sheet-in { from { transform: translateY(40%); opacity: .4; } }
-@keyframes fade-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .assistant-drawer, .drawer-backdrop { animation: none; } }
