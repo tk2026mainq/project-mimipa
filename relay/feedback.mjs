@@ -1,0 +1,139 @@
+// 지인 피드백 중계: 사이트 안의 '의견 보내기' 창에서 받은 짧은 글을 태균의 '비공개' GitHub 저장소에 이슈로 올린다.
+// - 태균과 작업하는 Claude가 같은 곳(이슈)에서 읽는다. 공개 저장소(project-mimipa)와는 따로라 내용이 공개되지 않는다.
+// - 우리 서버에는 아무것도 저장하지 않는다(DB 없음).
+// - Vercel 환경 변수: FEEDBACK_GITHUB_TOKEN(비밀) = 피드백 저장소 하나에 Issues 읽기·쓰기만 허용한 토큰.
+//   FEEDBACK_GITHUB_REPO(선택) = 받을 저장소, 기본값 tk2026mainq/mimipa-feedback. 토큰이 없으면 버튼이 숨는다.
+// - 피드백마다 보낸 때 상태(화면·기기·사이트 버전·시각)를 자동으로 붙인다. 개인정보(IP 등)는 넣지 않는다.
+// - 남용 방지: 같은 사이트에서 온 요청만, 글 길이 제한, 숨은 칸(봇 걸러내기), IP당 10분에 3번, 전체 시간당 60번.
+//   서버리스 인스턴스마다 따로 세는 '최선 노력' 제한이다.
+export const MESSAGE_MIN = 5;
+export const MESSAGE_MAX = 500;
+export const NAME_MAX = 20;
+export const PER_IP_PER_WINDOW = 3;
+export const IP_WINDOW_MS = 10 * 60_000;
+export const GLOBAL_PER_HOUR = 60;
+const MAX_BYTES = 4 * 1024;
+const PAGES = new Set(['시작 화면', '입대 안내', '내 프로필', '군사특기 찾기', '후보 목록', '비교함', '군사특기 상세', '미미에게 묻기', '기타']);
+
+export const DEFAULT_REPO = 'tk2026mainq/mimipa-feedback';
+// 토큰과 저장소 이름이 맞는 모양일 때만 받는다. 아니면 null(버튼을 숨김).
+export function issueTarget(env = {}) {
+  const token = typeof env.FEEDBACK_GITHUB_TOKEN === 'string' ? env.FEEDBACK_GITHUB_TOKEN.trim() : '';
+  const repo = (typeof env.FEEDBACK_GITHUB_REPO === 'string' && env.FEEDBACK_GITHUB_REPO.trim()) || DEFAULT_REPO;
+  if (!/^(?:github_pat_|ghp_)\w{20,}$/.test(token) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
+  return { url: `https://api.github.com/repos/${repo}/issues`, token };
+}
+
+// 방문자 글은 마크다운으로 해석되지 않게 이스케이프하고, @멘션이 알림을 보내지 않게 끊는다.
+export function plainMarkdown(text) {
+  return text.replace(/[\\`*_{}\[\]<>()#+\-.!|~]/g, '\\$&').replace(/@/g, '@\u200b');
+}
+
+// 어떤 상태에서 보낸 피드백인지 자동으로 붙이는 정보. 개인정보(IP·프로필 내용 등)는 넣지 않는다.
+// 화면에서 오는 값은 정해진 모양만 받는다.
+const DEVICES = new Set(['PC', '휴대폰', '태블릿']);
+const BROWSERS = new Set(['Chrome', 'Safari', 'Edge', 'Firefox', 'Samsung Internet', '카카오톡', '네이버', '기타']);
+export function clientContext(context) {
+  const c = context && typeof context === 'object' && !Array.isArray(context) ? context : {};
+  return {
+    route: typeof c.route === 'string' && /^#\/[\w/.-]{0,80}$/.test(c.route) ? c.route : '',
+    device: DEVICES.has(c.device) ? c.device : '',
+    viewport: typeof c.viewport === 'string' && /^\d{2,5}x\d{2,5}$/.test(c.viewport) ? c.viewport.replace('x', '×') : '',
+    browser: BROWSERS.has(c.browser) ? c.browser : '',
+  };
+}
+
+// 서버가 아는 배포 상태(Vercel 시스템 환경 변수)와 받은 시각(한국시간).
+export function serverContext(env = {}, time = Date.now()) {
+  const sha = /^[0-9a-f]{7,40}$/.test(env.VERCEL_GIT_COMMIT_SHA || '') ? env.VERCEL_GIT_COMMIT_SHA : '';
+  const owner = env.VERCEL_GIT_REPO_OWNER, repo = env.VERCEL_GIT_REPO_SLUG;
+  const where = { production: '운영', preview: '미리보기', development: '개발' }[env.VERCEL_ENV] || '';
+  const tags = [/^[\w./-]{1,80}$/.test(env.VERCEL_GIT_COMMIT_REF || '') ? env.VERCEL_GIT_COMMIT_REF : '', where].filter(Boolean);
+  const kst = new Date(time + 9 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+  return {
+    version: sha ? `${sha.slice(0, 7)}${tags.length ? ` (${tags.join(', ')})` : ''}` : '알 수 없음(로컬)',
+    commitUrl: sha && /^[\w.-]+$/.test(owner || '') && /^[\w.-]+$/.test(repo || '') ? `https://github.com/${owner}/${repo}/commit/${sha}` : '',
+    receivedAt: `${kst} (한국시간)`,
+  };
+}
+
+// 받은 글을 검사하고 알림 한 건의 글로 만든다. 문제가 있으면 null.
+export function feedbackText(payload, server = serverContext()) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const message = typeof payload.message === 'string' ? payload.message.replace(/\r\n?/g, '\n').trim() : '';
+  const name = typeof payload.name === 'string' ? payload.name.replace(/\s+/g, ' ').trim() : '';
+  if ([...message].length < MESSAGE_MIN || [...message].length > MESSAGE_MAX || [...name].length > NAME_MAX) return null;
+  // 제어 문자는 빼고(줄바꿈·탭 제외) 넘긴다.
+  const clean = text => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+  const page = PAGES.has(payload.page) ? payload.page : '기타';
+  const c = clientContext(payload.context);
+  const device = [c.device, c.viewport, c.browser].filter(Boolean).join(' · ') || '알 수 없음';
+  const body = clean(message);
+  const oneLine = body.replace(/\s+/g, ' ');
+  const title = `[${page}] ${[...oneLine].length > 40 ? `${[...oneLine].slice(0, 40).join('')}…` : oneLine}`.replace(/@/g, '@\u200b');
+  const text = [
+    body.split('\n').map(line => `> ${plainMarkdown(line)}`).join('\n'), '',
+    `**보낸 사람**: ${plainMarkdown(clean(name)) || '(적지 않음)'}`, '',
+    '#### 보낸 때 상태(자동)',
+    `- 화면: ${page}${c.route ? ` (\`${c.route}\`)` : ''}`,
+    `- 기기: ${device}`,
+    `- 사이트 버전: ${server.commitUrl ? `[${server.version}](${server.commitUrl})` : server.version}`,
+    `- 받은 시각: ${server.receivedAt}`,
+  ].join('\n');
+  return { page, title, text };
+}
+
+async function readJson(request) {
+  if (Number(request.headers.get('Content-Length')) > MAX_BYTES) throw new RangeError();
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_BYTES) throw new RangeError();
+  return JSON.parse(text);
+}
+
+export function createFeedback(upstream = fetch, now = Date.now) {
+  const counts = new Map();
+  let hourStart = 0, hourTotal = 0;
+  return async function handle(request, env) {
+    const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
+    const reply = (status, data) => new Response(data ? JSON.stringify(data) : null, { status, headers });
+    const target = issueTarget(env);
+    // 화면은 이 응답을 보고 '의견 보내기' 버튼을 보여 줄지 정한다(설정 전에는 숨김).
+    if (request.method === 'GET') return reply(200, { enabled: Boolean(target) });
+    if (request.method !== 'POST') return reply(405);
+    const origin = request.headers.get('Origin');
+    const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!origin || !allowed.includes(origin)) return reply(403);
+    if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415);
+    if (!target) return reply(503);
+
+    const time = now();
+    for (const [ip, entry] of counts) if (time - entry.start >= IP_WINDOW_MS) counts.delete(ip);
+    if (time - hourStart >= 3_600_000) { hourStart = time; hourTotal = 0; }
+    const ip = env.CLIENT_IP || 'unknown';
+    const entry = counts.get(ip) || { start: time, count: 0 };
+    if (entry.count >= PER_IP_PER_WINDOW || hourTotal >= GLOBAL_PER_HOUR || (!counts.has(ip) && counts.size >= 4096)) return reply(429);
+
+    let payload;
+    try { payload = await readJson(request); }
+    catch (error) { return reply(error instanceof RangeError ? 413 : 400); }
+    // 사람 눈에 보이지 않는 칸(website)이 채워져 있으면 봇으로 보고 조용히 성공한 척한다.
+    if (payload && typeof payload.website === 'string' && payload.website.trim()) return reply(200, { ok: true });
+    const feedback = feedbackText(payload, serverContext(env, time));
+    if (!feedback) return reply(400);
+
+    entry.count += 1; counts.set(ip, entry); hourTotal += 1;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const result = await upstream(target.url, {
+        method: 'POST', signal: controller.signal, redirect: 'error',
+        headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${target.token}`, 'content-type': 'application/json',
+          'user-agent': 'mimipa-feedback', 'x-github-api-version': '2022-11-28' },
+        body: JSON.stringify({ title: feedback.title, body: feedback.text }),
+      });
+      if (!result.ok) return reply(502);
+      return reply(200, { ok: true });
+    } catch { return reply(502); }
+    finally { clearTimeout(timer); }
+  };
+}
