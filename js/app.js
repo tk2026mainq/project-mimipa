@@ -662,7 +662,7 @@ function routeTip() {
   setTimeout(() => {
     // 0.6초 사이에 다른 화면으로 옮겼거나 대화창을 열었으면 이전 화면의 인사를 띄우지 않는다.
     if (routeKey() !== key || !drawer.hidden) return;
-    mascot.say(TIPS[key](), { actions: TOURS[key] ? [{ label: '화면 안내', run: () => routeKey() === key && mascot.tour(TOURS[key]) }] : [], ms: 0 });
+    mascot.say(TIPS[key](), { actions: TOURS[key] ? [{ label: '화면 안내', run: () => routeKey() === key && mascot.tour(TOURS[key]) }] : [], ms: 0, unprompted: true });
   }, 600);
 }
 // 자동입력 제안: 질문에 나온 군·공식 이름을 찾아 "담을까요?"라고 묻고, 사용자가 누를 때만 프로필에 반영한다.
