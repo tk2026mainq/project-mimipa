@@ -142,7 +142,7 @@ export function mimiIssue(payload, server = serverContext()) {
     : ['timeout', 'network', 'rounds', 'too-long'].includes(p.status) ? p.status : '';
   const rounds = Number.isInteger(p.rounds) && p.rounds >= 0 && p.rounds <= 10 ? p.rounds : 0;
   const question = cleanText(p.question), raw = cleanText(p.raw ?? ''), shown = cleanText(p.shown ?? '');
-  const kind = p.trigger === 'user' ? '보낸 대화' : p.outcome === 'answer' ? '일부 걸러짐' : MIMI_OUTCOMES[p.outcome];
+  const kind = p.trigger === 'user' ? '보낸 대화' : p.outcome === 'answer' ? (p.retried === true ? '다시 써서 답함' : '일부 걸러짐') : MIMI_OUTCOMES[p.outcome];
   const oneLine = question.replace(/\s+/g, ' ');
   const short = [...oneLine].length > 40 ? `${[...oneLine].slice(0, 40).join('')}…` : oneLine;
   const c = clientContext(p.context);
@@ -151,7 +151,7 @@ export function mimiIssue(payload, server = serverContext()) {
   const text = [
     `**질문**`, question.split('\n').map(line => `> ${plainMarkdown(line)}`).join('\n'), '',
     ...(note ? ['**보낸 사람의 말**', note.split('\n').map(line => `> ${plainMarkdown(line)}`).join('\n'), ''] : []),
-    `- 결과: ${MIMI_OUTCOMES[p.outcome]}${p.outcome === 'answer' && drops.length ? ` (문장 ${drops.length}개 뺌)` : ''}${status && p.outcome !== 'answer' ? ` · 상태 ${status}` : ''}`,
+    `- 결과: ${MIMI_OUTCOMES[p.outcome]}${p.outcome === 'answer' && drops.length ? ` (문장 ${drops.length}개 뺌${p.retried === true ? ', 다시 쓰게 한 뒤 답함' : ''})` : ''}${status && p.outcome !== 'answer' ? ` · 상태 ${status}` : ''}`,
     `- 보낸 방법: ${p.trigger === 'user' ? '사용자가 \'이 대화 보내기\'를 누름' : '자동(검사에 걸리거나 실패했을 때)'}`,
     `- 다시 쓰게 함: ${p.retried === true ? '예' : '아니요'} · Gemini 차례 ${rounds}번 · 부른 도구: ${calls.length ? calls.join(', ') : '없음'}`,
     '',

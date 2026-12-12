@@ -227,6 +227,7 @@ test('an answer written with placeholders it never received is retried once, and
   assert.equal(trace.outcome, 'answer');
   assert.equal(trace.retried, true);
   assert.equal(trace.drops.length, 1);
+  assert.match(trace.raw, /^복무 기간은 육군 \{v1\}개월.*\n\n--- 다시 쓴 답 ---\n복무 기간 자료는/s);
 
   // 다시 써도 걸리면 실패(filtered)로 끝나고, 다시 쓰기는 한 번뿐이다.
   const stubborn = [];

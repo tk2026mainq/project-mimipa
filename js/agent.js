@@ -251,7 +251,8 @@ export async function runAgent({ question, tools, history = [], focus = [], prof
       const raw = data.parts.map(part => part.text ?? '').join('');
       const drops = [];
       const result = finalizeAgentAnswer(raw, { values: tools.values, names: tools.names, question, onDrop: (sentence, reason) => drops.push({ sentence, reason }) });
-      Object.assign(trace, { raw, drops: [...trace.drops, ...drops] });
+      // 다시 쓰게 했으면 처음 답과 다시 쓴 답을 모두 남긴다.
+      Object.assign(trace, { raw: trace.raw ? `${trace.raw}\n\n--- 다시 쓴 답 ---\n${raw}` : raw, drops: [...trace.drops, ...drops] });
       if (needsRetry(result, drops) && !retried && round < maxRounds - 1 && timeout - (Date.now() - started) > 4000) {
         retried = trace.retried = true;
         contents.push({ role: 'model', parts: data.parts.filter(part => typeof part.text === 'string') });

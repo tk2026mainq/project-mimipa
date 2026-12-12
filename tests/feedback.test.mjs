@@ -186,7 +186,8 @@ test('mimi log: page report passes the server check and becomes a readable issue
   assert.match(issue.text, /다시 쓰게 함: 예 · Gemini 차례 2번 · 부른 도구: search_specialties/);
   assert.match(issue.text, /<details><summary>미미\(Gemini\)의 원래 답<\/summary>\n\n~~~text\n육군은 \{v7\}개월이에요\. ```x``` ~~\n~~~/);
   assert.match(mimiIssue({ ...report, trigger: 'user', note: '이상해요 고쳐 주세요' }).title, /^\[미미 기록·보낸 대화\]/);
-  assert.match(mimiIssue({ ...report, outcome: 'answer' }).title, /^\[미미 기록·일부 걸러짐\]/);
+  assert.match(mimiIssue({ ...report, outcome: 'answer', retried: false }).title, /^\[미미 기록·일부 걸러짐\]/);
+  assert.match(mimiIssue({ ...report, outcome: 'answer' }).title, /^\[미미 기록·다시 써서 답함\]/);
   for (const bad of [{ trigger: 'x' }, { question: '' }, { outcome: 'hacked' }, { drops: [{ reason: 'x', sentence: '' }] }, { calls: ['rm -rf'] }, { raw: 'a'.repeat(4001) }]) {
     assert.equal(mimiIssue({ ...report, ...bad }), null, JSON.stringify(bad).slice(0, 40));
   }
