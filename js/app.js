@@ -6,8 +6,9 @@ import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
 import { createMascot, mimiSvg } from './mascot.js';
 import { renderGuide } from './guide.js';
-import { escape, URLS, link, official, raw, dateMarkup, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable, aboutDuty, glance, hasConditionValue } from './view.js';
+import { escape, URLS, link, official, raw, dateMarkup, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
 
+import { aboutDuty, glance, hasConditionValue } from './view.js'; // 특기 상세 화면(하는 일·한눈에 보기·접힌 원문)
 const main = document.querySelector('#main');
 const store = createDataStore();
 const aiClient = createSimilarityClient();
