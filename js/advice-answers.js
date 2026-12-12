@@ -4,7 +4,7 @@ import {
   hasConditionValue, compareTable,
 } from './view.js';
 
-const pages = {
+export const pages = {
   plan: [URLS.plan, '병무청 이달의 모집계획'],
   search: [URLS.search, '병무청 지원가능분야 검색'],
   requirements: [URLS.requirements, '병무청 지원요건 검색 · 전체 목록'],

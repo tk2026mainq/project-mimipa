@@ -8,9 +8,12 @@ import { escape, link } from './view.js';
 import { buildChart, renderChart } from './advice-charts.js';
 import { requestAnswer, FALLBACK_NOTE } from './llm.js';
 import { RELAY_URL } from './config.js';
-import { buildProfileInsight } from './insight.js';
+import { buildProfileInsight, profileLabel } from './insight.js';
+import { createAgentTools } from './agent-tools.js';
+import { AGENT_URL, renderAgentAnswer, runAgent } from './agent.js';
 
 const fallbackNote = `<p class="hint advice-generation-note">${FALLBACK_NOTE}</p>`;
+const agentFailedNote = '<p class="hint advice-generation-note">미미가 자연스러운 답을 만들지 못해 정해진 방식으로 찾았어요.</p>';
 const FOLLOW_UPS = {
   P01: ['P07', 'P05'], P02: ['P01', 'P03'], P03: ['P05', 'P07'], P04: ['P07', 'P03'], P05: ['P07', 'P03'],
   P06: ['P07', 'P05'], P07: ['P05', 'P03'], P13: ['P07', 'P05'],
@@ -74,7 +77,8 @@ export function createAdviceScreen(context, catalog, client) {
   let root, thread, classification, warming = null;
   // 대화창을 열면 모델과 예시 문장 임베딩을 미리 준비해 첫 질문을 빠르게 한다.
   function warm() {
-    if (warming || navigator.onLine === false) return;
+    // 대화형 답변을 쓸 수 있으면 분류 모델은 실패했을 때만 내려받는다.
+    if (warming || AGENT_URL || navigator.onLine === false) return;
     warming = client.scoreExamples('준비', PATTERN_EXAMPLES).catch(() => {}).then(() => {});
   }
 
@@ -89,11 +93,12 @@ export function createAdviceScreen(context, catalog, client) {
       : turn.status === 'menu' ? `<p role="status">${turn.message}</p>${patternMenu()}`
       : turn.status === 'pick' ? renderPicker(turn.picker)
       : turn.status === 'lookup' ? `<p role="status">${turn.message}</p>`
+      : turn.status === 'agent' ? `<p role="status" class="agent-progress"><span class="agent-dots" aria-hidden="true"><i></i><i></i><i></i></span>${escape(turn.message)}</p>`
       : `${turn.retry ? '<p role="status">공식 자료를 불러오지 못했습니다.</p><button type="button" class="button secondary" data-retry-advice>다시 불러오기</button>' : ''}${turn.answer}`;
     item.innerHTML = `<p class="advice-question"><span class="sr-only">질문: </span>${escape(turn.question)}</p>
       <section class="advice-answer panel" tabindex="-1" aria-label="답변${label ? ' · ' + escape(label) : ''}">
         ${!menu && label ? `<div class="advice-answer-top"><h2>질문 유형: ${escape(label)}</h2><button type="button" class="button text-button" data-change-pattern>유형 바꾸기</button></div>` : ''}
-        ${content}
+        ${turn.agentFailed && turn.status !== 'agent' ? agentFailedNote : ''}${content}
       </section>`;
     if (turn.status === 'pick') showOptions(item, turn.picker);
     if (moveFocus) {
@@ -125,7 +130,7 @@ export function createAdviceScreen(context, catalog, client) {
       const { facts, allowedLinks } = result;
       const payload = { question: turn.question, pattern: turn.pattern, facts, allowedLinks };
       let generated = null, attempted = false;
-      if (RELAY_URL && result.canGenerate && facts.length && turn.question.length <= 300) {
+      if (RELAY_URL && !turn.noGenerate && result.canGenerate && facts.length && turn.question.length <= 300) {
         attempted = true;
         turn.answer = renderAdviceResult(result, null, true);
         transition(turn, 'answer');
@@ -217,6 +222,51 @@ export function createAdviceScreen(context, catalog, client) {
       client.cancel();
     }
     const turn = addTurn(question);
+    if (AGENT_URL && navigator.onLine !== false) {
+      turn.classic = () => classify(turn);
+      agentAnswer(turn);
+      thread.lastElementChild.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    return classify(turn);
+  }
+
+  // 미미 대화형 답변: 도구 호출 + 자리표시. 실패하면 기존 방식(유형 분류 → 공식 자료 카드)으로 넘어간다.
+  async function agentAnswer(turn) {
+    const revision = ++turn.revision;
+    turn.mode = 'agent';
+    transition(turn, 'agent', '미미가 질문을 읽고 있어요');
+    const tools = createAgentTools(context, catalog);
+    const earlier = turns.filter(t => t !== turn && t.index < turn.index && t.agent);
+    const history = earlier.slice(-3).map(t => ({ question: t.question, answer: t.agent.plain }));
+    const focus = earlier.at(-1)?.agent.focus ?? [];
+    const profile = context.profile();
+    const profileText = profile.selected.length ? `관심 군: ${profile.branch} · 담은 항목: ${profileLabel(profile)}` : '';
+    const result = await runAgent({
+      question: turn.question, tools, history, focus, profileText,
+      isCancelled: () => turn.revision !== revision || !root?.isConnected,
+      onProgress: lines => {
+        if (turn.revision !== revision) return;
+        turn.message = lines.join(' · ');
+        const status = thread?.children[turn.index]?.querySelector('.agent-progress');
+        if (status) status.lastChild.textContent = turn.message;
+      },
+    }).catch(() => null);
+    if (turn.revision !== revision) return;
+    if (result) {
+      const mentioned = tools.mentioned(result.plain);
+      turn.agent = { plain: result.plain, focus: [...tools.refs.values()].filter(p => result.plain.includes(p.특기명)).slice(0, 3) };
+      turn.answer = renderAgentAnswer(result, { tools, mentioned });
+      transition(turn, 'answer');
+      return;
+    }
+    turn.agentFailed = true;
+    turn.noGenerate = true;
+    turn.classic();
+  }
+
+  async function classify(turn) {
+    const question = turn.question;
     const quick = keywordPattern(question);
     if (quick) { selectPattern(turn, quick); thread.lastElementChild.scrollIntoView({ block: 'nearest' }); return; }
     classification = turn;
@@ -247,8 +297,9 @@ export function createAdviceScreen(context, catalog, client) {
 
   function profileAdvice() {
     const turn = addTurn('내 프로필에 맞춰 조언해 줘');
-    turn.pattern = 'P13';
-    answer(turn, { profile: context.profile() });
+    turn.classic = () => { turn.pattern = 'P13'; answer(turn, { profile: context.profile() }); };
+    if (AGENT_URL && navigator.onLine !== false && context.profile().selected.length) agentAnswer(turn);
+    else turn.classic();
     thread.lastElementChild.scrollIntoView({ block: 'nearest' });
   }
 
@@ -297,6 +348,10 @@ export function createAdviceScreen(context, catalog, client) {
         selectPattern(direct, button.dataset.pattern);
         const last = thread.lastElementChild;
         (last.querySelector('[data-picker-search], [data-option]') || last.querySelector('.advice-answer')).focus();
+      } else if (button.hasAttribute('data-structured')) {
+        turn.revision++;
+        turn.noGenerate = true;
+        turn.classic?.();
       } else if (button.hasAttribute('data-change-pattern')) {
         turn.revision++;
         transition(turn, 'menu', '다른 질문 유형을 선택해 주세요.', true);
@@ -328,7 +383,7 @@ export function createAdviceScreen(context, catalog, client) {
       root = thread = undefined;
     },
     html: () => `<section class="advice">
-      <header class="page-heading compact advice-heading"><span class="eyebrow">AI 조언</span><h1>병무청 자료로 답하는 도우미</h1><p>AI는 질문 유형만 분류하고, 답의 내용은 병무청 공식 자료에서 가져와요. 지원 자격이나 합격 여부는 판정하지 않아요.</p></header>
+      <header class="page-heading compact advice-heading"><span class="eyebrow">AI 조언</span><h1>병무청 자료로 답하는 도우미</h1><p>${AGENT_URL ? '미미(AI)가 질문에 맞는 병무청 자료를 직접 찾아 답해요. 숫자·날짜는 앱이 자료에서 그대로 넣어요.' : 'AI는 질문 유형만 분류하고, 답의 내용은 병무청 공식 자료에서 가져와요.'} 지원 자격이나 합격 여부는 판정하지 않아요.</p></header>
       <div class="advice-starter advice-welcome">
         <span class="advice-avatar" aria-hidden="true">미</span>
         <div class="advice-bubble"><p><strong>안녕하세요, 미미예요!</strong> 전공·자격으로 찾을 수 있는 특기, 면접 여부, 신체조건, 접수 일정 등을 물어보세요. 답은 병무청 자료에서 찾아 드려요.</p>
@@ -345,7 +400,7 @@ export function createAdviceScreen(context, catalog, client) {
         <label class="sr-only" for="advice-question">질문 입력</label>
         <textarea id="advice-question" aria-describedby="advice-privacy" maxlength="${QUESTION_LIMIT}" rows="1" required autocomplete="off" placeholder="예: 육군 정보보호병 면접 있어?"></textarea>
         <button class="button primary" type="submit">질문하기</button>
-        <p class="hint" id="advice-privacy">이름·연락처 등 개인정보는 적지 마세요.${RELAY_URL ? ' 자연스러운 답변을 위해 질문과 조회 근거를 중계 서버를 거쳐 Google Gemini에 보내요.' : ''}</p>
+        <p class="hint" id="advice-privacy">이름·연락처 등 개인정보는 적지 마세요.${RELAY_URL ? ' 답변을 만들기 위해 질문, 앞 대화, 찾은 공식 자료(프로필에 담은 전공·자격 이름 포함)를 중계 서버를 거쳐 Google Gemini에 보내요.' : ''}</p>
       </form>
     </section>`,
   };
