@@ -3,8 +3,9 @@
   "functions": {
     "api/answer.mjs": { "maxDuration": 15 },
     "api/status.mjs": { "maxDuration": 60 },
-    "api/feedback.mjs": { "maxDuration": 10 }
+    "api/feedback.mjs": { "maxDuration": 30 }
   },
+  "rewrites": [{ "source": "/feedback", "destination": "/index.html" }],
   "headers": [
     { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] },
     { "source": "/(.*)", "headers": [
