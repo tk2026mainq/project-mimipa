@@ -54,6 +54,10 @@ test('only problem sentences are removed: invented numbers, unknown ids, links a
   assert.equal(finalizeAgentAnswer('', { values }), null);
   // 질문에 사용자가 직접 쓴 숫자는 다시 말해도 된다.
   assert.ok(finalizeAgentAnswer('20살이라고 하셨는데, 연령 조건은 공고에서 확인해 보세요.', { values, question: '저 20살인데요' }));
+  // 업무 설명은 지어내지 않는다. 공식 안내로 돌리는 문장은 남긴다.
+  assert.equal(finalizeAgentAnswer('정보보호병은 네트워크 보안 업무를 수행해요. 하는 일은 병무청 공식 안내에서 확인해 보세요.', { values }).plain, '하는 일은 병무청 공식 안내에서 확인해 보세요.');
+  // '합격 여부는 미리 알 수 없어요' 같은 선 긋기는 남긴다.
+  assert.ok(finalizeAgentAnswer('합격 여부는 미리 알 수 없지만, 접수는 {v1}에 시작해요.', { values }));
   // 지난회차 합격점수를 공식 안내로 돌리는 문장은 남긴다.
   assert.ok(finalizeAgentAnswer('지난회차 합격점수는 공식 게시판에서 확인해 보세요.', { values }));
 });

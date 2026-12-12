@@ -83,8 +83,11 @@ export function createAgentTools(context, catalog) {
       if (end !== FALLBACK.unknown) row['접수 마감'] = value(`${t} · 접수 마감`, end, d1Meta);
       const enlistStart = formatYearMonth(round.입영시작월) ?? bound(round.입영시작월);
       const enlistEnd = formatYearMonth(round.입영종료월) ?? bound(round.입영종료월);
-      if (enlistStart) row['입영 시작 월'] = value(`${t} · 입영 시작 월`, enlistStart, d1Meta);
-      if (enlistEnd) row['입영 종료 월'] = value(`${t} · 입영 종료 월`, enlistEnd, d1Meta);
+      if (enlistStart && enlistStart === enlistEnd) row['입영 월'] = value(`${t} · 입영 월`, enlistStart, d1Meta);
+      else {
+        if (enlistStart) row['입영 시작 월'] = value(`${t} · 입영 시작 월`, enlistStart, d1Meta);
+        if (enlistEnd) row['입영 종료 월'] = value(`${t} · 입영 종료 월`, enlistEnd, d1Meta);
+      }
       return Object.keys(row).length ? row : { 일정: '자료에 없음' };
     });
     return {

@@ -17,6 +17,11 @@ const PLACEHOLDER = /\{\{\s*([vV]\d+)\s*\}\}|\{\s*([vV]\d+)\s*\}|\[\s*([vV]\d+)\
 const FORBIDDEN = /합격|붙을|떨어질|가능성이?\s*(?:높|낮|크|작)|유리|불리|치열|수월|확실히|보장|지원\s*불가|지원할\s*수\s*없|지원\s*못|자격이\s*(?:있|없|돼|안)/;
 const LINKISH = /https?:|www\.|\b[a-z0-9-]+\.(?:com|kr|net|org|go|co)\b|\/\//i;
 const NOT_COUNT = /이번|지난번|다음번|(?:다시\s*)?한\s*번/g;
+// "합격 여부는 미리 알 수 없어요" 같은 선 긋기 말은 판단이 아니므로 검사에서 뺀다.
+const DISCLAIMER = /합격\s*(?:여부|가능성)[은는을를이가]?\s*(?:미리\s*)?(?:알\s*수\s*없|판단(?:하지|할\s*수|해\s*드리지)|예측(?:하지|할\s*수)|말씀드리기\s*어렵)/g;
+// 특기 업무 설명은 공식 자료에 없어 쓰지 않는다. 공식 안내로 돌리는 문장만 남긴다.
+const DUTY = /임무|업무|직무|담당하|수행하|맡아|일을\s*해/;
+const REDIRECT = /확인|안내|공식|자료에|없어|없습|찾아/;
 
 // ── 받침에 맞는 조사 ─────────────────────────────────────────────
 const PARTICLES = [['이에요', '예요'], ['이었', '였'], ['으로', '로'], ['이라', '라'], ['이나', '나'], ['이랑', '랑'],
@@ -76,7 +81,8 @@ function sentenceOk(sentence, { values, digitNames, supported }) {
   if (ids.some(id => !values.has(id))) return false;
   let plain = sentence.replace(MARK, ' ').replace(/\*\*/g, '');
   if (LINKISH.test(plain) || /[{}]/.test(plain)) return false; // 주소, 채우지 못한 틀({undefined} 등)
-  if (FORBIDDEN.test(plain.replace(/합격\s*점수|합격선/g, ''))) return false;
+  if (FORBIDDEN.test(plain.replace(/합격\s*점수|합격선/g, '').replace(DISCLAIMER, ''))) return false;
+  if (DUTY.test(plain) && !REDIRECT.test(plain)) return false;
   for (const name of digitNames) plain = plain.split(name).join(' ');
   if ((plain.match(number) ?? []).some(token => !supported.has(compact(token)))) return false;
   if (/\p{N}/u.test(plain.replace(/[0-9]/g, ''))) return false; // 전각·원문자 숫자
