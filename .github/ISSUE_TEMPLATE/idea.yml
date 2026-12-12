@@ -1,0 +1,12 @@
+name: 제안
+description: 있으면 좋겠는 기능이나 고치고 싶은 문구
+title: "[제안] "
+labels: ["제안"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 제안 내용
+      description: 어떤 상황에서 무엇이 불편했는지 함께 적어 주시면 좋아요.
+    validations:
+      required: true

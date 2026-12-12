@@ -6,3 +6,9 @@ tests
 scripts
 relay/dev-server.mjs
 relay/wrangler.toml.example
+
+# 저장소 안내 파일 (사이트에 필요 없음)
+docs
+.github
+CONTRIBUTING.md
+SECURITY.md

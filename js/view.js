@@ -179,7 +179,7 @@ export function compareTable(selected, { meta, links, actions = () => '', title,
     <div class="table-scroll compare-table" role="region" aria-label="군사특기 비교표 · 방향키로 좌우 스크롤" tabindex="0"><table><caption class="sr-only">공식 자료의 항목별 비교</caption><thead><tr><th scope="col">항목</th>${selected.map(p => `<th scope="col"><span class="meta">${escape(p.군)}</span>${title(p)}<p class="meta">특기코드 ${escape(p.특기코드)}</p>${actions(p)}</th>`).join('')}</tr></thead><tbody>${fields.map(([label, value]) => `<tr><th scope="row">${label}</th>${selected.map(p => `<td data-label="${escape(`${p.군} ${p.특기명}`)}">${cell(p, label, value(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-// 군사특기가 하는 일: 미미파는 업무 설명을 지어내거나 옮겨 적지 않고 병무청 공식 설명으로 연결한다(docs/00 6장).
+// 군사특기가 하는 일: 미미파는 업무 설명을 지어내거나 옮겨 적지 않고 병무청 공식 설명으로 연결한다(README의 서비스 원칙).
 // 육군은 '군사특기임무 및 설명' 목록으로 바로, 나머지 군은 군별 모집안내(같은 이름의 탭이 있음)로 보낸다.
 export const DUTY_LINKS = {
   육군: ['https://mma.go.kr/conscription/recruit_service/procedure/army/S_board_text.do?gun_gbcd=1&mojip_gbcd=1', '병무청 육군 군사특기임무 및 설명'],
