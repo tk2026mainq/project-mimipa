@@ -131,9 +131,14 @@ export function createFeedback(upstream = fetch, now = Date.now) {
           'user-agent': 'mimipa-feedback', 'x-github-api-version': '2022-11-28' },
         body: JSON.stringify({ title: feedback.title, body: feedback.text }),
       });
-      if (!result.ok) return reply(502);
+      if (!result.ok) {
+        // 원인 확인용(Vercel 로그). GitHub 오류 메시지만 남기고 토큰·피드백 내용은 남기지 않는다.
+        const detail = await result.json().then(data => data?.message, () => '').catch(() => '');
+        console.error(`feedback: GitHub ${result.status} ${String(detail || '').slice(0, 160)}`);
+        return reply(502);
+      }
       return reply(200, { ok: true });
-    } catch { return reply(502); }
+    } catch (error) { console.error(`feedback: ${error?.name || 'error'}`); return reply(502); }
     finally { clearTimeout(timer); }
   };
 }
