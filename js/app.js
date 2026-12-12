@@ -315,7 +315,7 @@ async function fillStatus(panel, position) {
   if (panel.isConnected && location.hash === route) panel.innerHTML = statusMarkup(data);
 }
 function renderDetail(p) {
-  // 읽는 순서: 무슨 특기인지(하는 일) → 한눈에 보기 → 모집구분·연결 근거·일정 → 접수현황 → (접힌) 조건 원문
+  // 읽는 순서: 무슨 군사특기인지(하는 일) → 한눈에 보기 → 모집구분·연결 근거·일정 → 접수현황 → (접힌) 조건 원문
   const entries = Object.entries(p.specialty?.조건 ?? {});
   const filled = entries.filter(([, values]) => hasConditionValue(values));
   const blank = entries.filter(([, values]) => !hasConditionValue(values)).map(([name]) => name);
@@ -324,7 +324,7 @@ function renderDetail(p) {
     <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>내 프로필과의 연결 근거</h2>${evidenceSlot(p, true)}</section>
     <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">월 단위</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
     <section class="panel detail-panel full-width"><h2>최근 접수현황 <span class="optional">병무청 자료</span></h2><div id="status-content" aria-live="polite"><p>접수현황을 불러오는 중입니다.</p></div></section>
-    <details class="panel detail-panel full-width detail-raw"><summary><span class="detail-raw-title">모집 조건 원문 보기</span><span class="meta">${entries.length ? `병무청 자료 그대로 · 값이 있는 항목 ${filled.length}개${blank.length ? ` · 빈 항목 ${blank.length}개` : ''}` : '이 특기는 모집 조건 자료가 없어요'}</span></summary>
+    <details class="panel detail-panel full-width detail-raw"><summary><span class="detail-raw-title">모집 조건 원문 보기</span><span class="meta">${entries.length ? `병무청 자료 그대로 · 값이 있는 항목 ${filled.length}개${blank.length ? ` · 빈 항목 ${blank.length}개` : ''}` : '이 군사특기는 모집 조건 자료가 없어요'}</span></summary>
       ${filled.length || !entries.length ? rawConditions(p, d1.meta, entries.length ? filled : undefined) : ''}${blank.length ? `<p class="hint detail-raw-blank"><strong>자료에 값이 없는 항목</strong> ${blank.map(escape).join(', ')}. 기준이 없다는 뜻인지는 자료에 나와 있지 않으니 모집 공고에서 확인해 주세요.</p>` : ''}</details></div>${caution()}`;
 }
 function renderCompare() {

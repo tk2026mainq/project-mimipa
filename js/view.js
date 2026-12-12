@@ -179,7 +179,7 @@ export function compareTable(selected, { meta, links, actions = () => '', title,
     <div class="table-scroll compare-table" role="region" aria-label="특기 비교표 · 방향키로 좌우 스크롤" tabindex="0"><table><caption class="sr-only">공식 자료의 항목별 비교</caption><thead><tr><th scope="col">항목</th>${selected.map(p => `<th scope="col"><span class="meta">${escape(p.군)}</span>${title(p)}<p class="meta">특기코드 ${escape(p.특기코드)}</p>${actions(p)}</th>`).join('')}</tr></thead><tbody>${fields.map(([label, value]) => `<tr><th scope="row">${label}</th>${selected.map(p => `<td data-label="${escape(`${p.군} ${p.특기명}`)}">${cell(p, label, value(p))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-// 특기가 하는 일: 미미파는 업무 설명을 지어내거나 옮겨 적지 않고 병무청 공식 설명으로 연결한다(docs/00 6장).
+// 군사특기가 하는 일: 미미파는 업무 설명을 지어내거나 옮겨 적지 않고 병무청 공식 설명으로 연결한다(docs/00 6장).
 // 육군은 '군사특기임무 및 설명' 목록으로 바로, 나머지 군은 군별 모집안내(같은 이름의 탭이 있음)로 보낸다.
 export const DUTY_LINKS = {
   육군: ['https://mma.go.kr/conscription/recruit_service/procedure/army/S_board_text.do?gun_gbcd=1&mojip_gbcd=1', '병무청 육군 군사특기임무 및 설명'],
@@ -190,7 +190,7 @@ export const DUTY_LINKS = {
 export function aboutDuty(position) {
   const [url, label] = DUTY_LINKS[position.군] ?? [URLS.mma, '병무청 누리집'];
   const where = position.군 === '육군' ? '목록에서 특기명을 누르면' : '‘군사특기임무 및 설명’ 탭에서 특기명을 누르면';
-  return `<section class="panel detail-about" aria-labelledby="about-title"><h2 id="about-title">이 특기는 어떤 일을 하나요?</h2>
+  return `<section class="panel detail-about" aria-labelledby="about-title"><h2 id="about-title">이 군사특기는 어떤 일을 하나요?</h2>
     <p>병무청 군사특기 설명에 <strong>${escape(position.특기명)}</strong>의 직무개요와 임무, 신체요건이 나와 있어요. ${where} 볼 수 있어요.</p>
     <a class="button primary" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}에서 하는 일 보기 (새 창)</a>
     <p class="hint">미미파는 업무 설명을 따로 만들지 않고 병무청 원문으로 연결해 드려요.</p></section>`;
