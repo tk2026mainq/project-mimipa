@@ -531,6 +531,32 @@ main, .site-footer { position: relative; z-index: 1; }
 .cart-links { display: flex; justify-content: space-between; align-items: center; margin-top: .6rem; font-size: .85rem; }
 .cart-links a { font-weight: 700; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .text-link { border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: .2em; font-size: .85rem; min-height: 44px; }
+/* 여러 프로필: 저장된 프로필 고르기 · 이름 바꾸기 · 지우기 */
+.profile-switch { margin: -.2rem 0 1rem; padding-bottom: 1rem; border-bottom: 1px solid #e6eaf2; }
+.profile-switch-label { font-size: .75rem; font-weight: 700; color: var(--muted); margin: 0 0 .45rem; }
+.profile-switch-label span { font-weight: 500; margin-left: .2rem; }
+.profile-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.profile-tab { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; max-width: 100%; padding: .3rem .45rem .3rem .8rem; border: 1px solid #d6def6; border-radius: 999px; background: white; color: var(--navy); font-size: .88rem; font-weight: 650; }
+.profile-tab:hover { border-color: var(--green); background: var(--green-soft); }
+.profile-tab[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: white; }
+.profile-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9rem; }
+.profile-tab-count { display: inline-grid; place-items: center; min-width: 1.45rem; height: 1.45rem; padding: 0 .3rem; border-radius: 1rem; background: #eef2fd; color: var(--green); font-size: .75rem; font-weight: 700; }
+.profile-tab[aria-pressed="true"] .profile-tab-count { background: #ffffff26; color: white; }
+.profile-add { padding-right: .85rem; border-style: dashed; color: var(--green); background: transparent; }
+.profile-switch-hint { font-size: .78rem; color: var(--muted); margin: .5rem 0 0; line-height: 1.5; }
+.cart-head { gap: .6rem; }
+.cart-head h2 { min-width: 0; }
+.cart-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-rename { display: flex; gap: .4rem; width: 100%; }
+.profile-rename input { flex: 1; min-width: 0; min-height: 44px; padding: .4rem .7rem; border: 2px solid var(--green); border-radius: .6rem; font-size: 1rem; font-weight: 700; color: var(--navy); }
+.profile-rename .button { min-height: 44px; padding: .4rem .9rem; }
+.cart-tools { display: inline-flex; align-items: center; gap: .25rem; flex-shrink: 0; }
+.cart-tools .text-link { min-height: 36px; font-size: .8rem; white-space: nowrap; }
+.cart-tools .dot { color: #b8c0d0; }
+.text-link.danger:hover { color: #b3261e; }
+.profile-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin-bottom: .6rem; }
+.profile-picker label { font-size: .85rem; font-weight: 700; color: var(--navy); }
+.profile-picker select { width: auto; flex: 0 1 20rem; min-height: 44px; min-width: 12rem; max-width: 100%; }
 .count[hidden] { display: none; }
 @media (min-width: 900px) {
   .profile-layout { grid-template-columns: minmax(0, 1fr) 320px; }

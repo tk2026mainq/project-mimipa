@@ -1,5 +1,6 @@
 import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, enterSuggestion, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
+import { PROFILES_KEY, LEGACY_PROFILE_KEY, PROFILE_LIMIT, PROFILE_NAME_MAX, emptyStore, readStore, activeProfile, legacyValue, addProfile, switchProfile, renameProfile, removeProfile, updateActive } from './profiles.js';
 import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate, formatStatusMonth } from './status.js';
 import { createSimilarityClient } from './ai.js';
 import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
@@ -13,41 +14,72 @@ const main = document.querySelector('#main');
 const store = createDataStore();
 const aiClient = createSimilarityClient();
 const storageKey = 'mimipa.compare.v2';
-const profileKey = 'mimipa.profile.v1';
 const emptyConditions = () => ({ branch: '육군', selected: [], recruitment: '', joinedOnly: false, type: '전공', workText: '', aiEnabled: false });
 let conditions = emptyConditions();
 let profileSavedAt = '';
-// 프로필(관심 군 + 담은 전공·자격·면허)만 이 브라우저에 저장한다. 자유 입력 문장은 저장하지 않는다.
-function readProfile() {
+// 프로필(이름 + 관심 군 + 담은 전공·자격·면허)만 이 브라우저에 저장한다. 자유 입력 문장은 저장하지 않는다.
+// 여러 개(나, 동생 등)를 저장해 두고 하나를 골라 쓴다. 특기 찾기·연결 근거·맞춤 조언은 모두 고른 프로필을 쓴다.
+let profiles = emptyStore();
+let renamingProfile = false;
+const activeName = () => activeProfile(profiles).name;
+// 프로필이 둘 이상일 때만 이름을 붙여 부른다(하나뿐이면 예전처럼 '내 프로필').
+const profileLabel = () => profiles.profiles.length > 1 ? `‘${activeName()}’ 프로필` : '내 프로필';
+function applyActive() {
+  const p = activeProfile(profiles);
+  conditions.branch = p.branch;
+  conditions.selected = p.selected.map(s => ({ ...s }));
+  profileSavedAt = p.savedAt;
+}
+function loadProfiles() {
+  let text = null, legacy = null;
+  try { text = localStorage.getItem(PROFILES_KEY); legacy = localStorage.getItem(LEGACY_PROFILE_KEY); } catch { /* 저장소를 못 쓰면 빈 프로필로 시작 */ }
+  return readStore(text, legacy, BRANCHES);
+}
+function readProfile() { profiles = loadProfiles(); applyActive(); }
+function persistProfiles() {
   try {
-    const saved = JSON.parse(localStorage.getItem(profileKey) || 'null');
-    if (!saved || !BRANCHES.includes(saved.branch) || !Array.isArray(saved.selected)) return;
-    conditions.branch = saved.branch;
-    conditions.selected = saved.selected.filter(s => s && typeof s.name === 'string' && typeof s.type === 'string').slice(0, 30);
-    profileSavedAt = typeof saved.savedAt === 'string' ? saved.savedAt : '';
-  } catch { /* 저장소를 못 쓰면 빈 프로필로 시작 */ }
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+    // 지금 고른 프로필은 예전 키에도 써 둔다(예전 화면이 열린 탭과 되돌리기 대비).
+    localStorage.setItem(LEGACY_PROFILE_KEY, JSON.stringify(legacyValue(activeProfile(profiles))));
+  } catch { storageWarning(); }
 }
 function saveProfile() {
-  profileSavedAt = new Date().toISOString();
-  try { localStorage.setItem(profileKey, JSON.stringify({ branch: conditions.branch, selected: conditions.selected, savedAt: profileSavedAt })); }
-  catch { storageWarning(); }
+  profiles = updateActive(profiles, { branch: conditions.branch, selected: conditions.selected });
+  profileSavedAt = activeProfile(profiles).savedAt;
+  persistProfiles();
   updateProfileCount();
   mascot?.setBranch(conditions.branch, true);
 }
-// 다른 탭에서 프로필을 바꾸거나 비우면 이 탭도 따라간다(비교함과 같은 방식).
-function syncProfile() {
-  const before = JSON.stringify([conditions.branch, conditions.selected]);
+// 고른 프로필이 바뀌면(전환·새로 만들기·지우기·다른 탭) 화면 조건을 그 프로필로 맞춘다.
+function activeChanged() {
   const branch = conditions.branch;
-  conditions.branch = '육군'; conditions.selected = []; profileSavedAt = '';
-  readProfile();
-  if (JSON.stringify([conditions.branch, conditions.selected]) === before) return;
+  applyActive();
   if (conditions.branch !== branch) { conditions.recruitment = ''; conditions.joinedOnly = false; }
   changedConditions(); updateProfileCount(); mascot?.setBranch(conditions.branch);
+}
+function switchToProfile(id) {
+  if (id === profiles.active) return;
+  profiles = switchProfile(profiles, id);
+  renamingProfile = false;
+  persistProfiles(); activeChanged(); render(false);
+  announce(`‘${activeName()}’ 프로필로 바꿨어요. 담은 항목 ${conditions.selected.length}개예요.`);
+}
+// 다른 탭에서 프로필을 바꾸거나 비우면 이 탭도 따라간다(비교함과 같은 방식).
+function syncProfile() {
+  const before = JSON.stringify(profiles);
+  profiles = loadProfiles();
+  if (JSON.stringify(profiles) === before) return;
+  renamingProfile = false;
+  activeChanged();
   render(false);
 }
-function clearProfile() { try { localStorage.removeItem(profileKey); } catch { /* ignore */ } profileSavedAt = ''; updateProfileCount(); mascot?.setBranch('육군'); }
+function clearProfile() {
+  profiles = updateActive(profiles, { branch: '육군', selected: [] }, '');
+  profileSavedAt = '';
+  persistProfiles(); updateProfileCount(); mascot?.setBranch('육군');
+}
 function updateProfileCount() { const node = document.querySelector('#profile-count'); if (node) { node.textContent = conditions.selected.length; node.hidden = !conditions.selected.length; } }
-export const currentProfile = () => ({ branch: conditions.branch, selected: [...conditions.selected] });
+export const currentProfile = () => ({ name: activeName(), branch: conditions.branch, selected: [...conditions.selected] });
 let d1, manifest, report, positions = [], compared = [], namesState, profileQueries, ai, advice;
 let suggestions = [], activeSuggestion = -1, unjoinedOpen = false;
 const validIds = () => positions.map(p => p.id);
@@ -140,10 +172,21 @@ function aiStatus() {
 function segmented(name, values, current, label) {
   return `<fieldset class="segmented"><legend class="sr-only">${escape(label)}</legend>${values.map(v => `<label><input type="radio" name="${name}" value="${escape(v)}" ${v === current ? 'checked' : ''}><span>${escape(v)}</span></label>`).join('')}</fieldset>`;
 }
+function profileSwitcher() {
+  const list = profiles.profiles;
+  return `<div class="profile-switch"><p class="profile-switch-label" id="profile-switch-label">저장된 프로필 <span>${list.length} / ${PROFILE_LIMIT}</span></p>
+    <div class="profile-tabs" role="group" aria-labelledby="profile-switch-label">${list.map(p => `<button type="button" class="profile-tab" data-profile-switch="${escape(p.id)}" aria-pressed="${p.id === profiles.active}"><span class="profile-tab-name">${escape(p.name)}</span><span class="profile-tab-count" aria-label="담은 항목 ${p.selected.length}개">${p.selected.length}</span></button>`).join('')}
+    ${list.length < PROFILE_LIMIT ? '<button type="button" class="profile-tab profile-add" data-profile-add><span aria-hidden="true">＋</span> 새 프로필</button>' : ''}</div>
+    ${list.length === 1 ? '<p class="profile-switch-hint">동생·친구 것이나 다른 경우(예: 자격증 딴 뒤)도 따로 저장해 두고 바꿔 가며 볼 수 있어요.</p>' : ''}</div>`;
+}
 function profileCart() {
   const groups = ['전공', '자격', '면허'].map(type => [type, conditions.selected.map((s, i) => [s, i]).filter(([s]) => s.type === type)]).filter(([, items]) => items.length);
   const saved = profileSavedAt ? `이 브라우저에 저장됨 · ${new Date(profileSavedAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '담으면 이 브라우저에 자동 저장돼요';
-  return `<div class="cart-head"><h2>내 프로필 <span class="cart-count">${conditions.selected.length}</span></h2></div>
+  const name = activeName();
+  const title = renamingProfile
+    ? `<form class="profile-rename" data-profile-rename><label class="sr-only" for="profile-name">프로필 이름</label><input id="profile-name" name="profileName" value="${escape(name)}" maxlength="${PROFILE_NAME_MAX}" autocomplete="off" enterkeyhint="done"><button type="submit" class="button primary">저장</button></form>`
+    : `<h2><span class="cart-name">${escape(name)}</span> <span class="cart-count">${conditions.selected.length}</span></h2><span class="cart-tools"><button type="button" class="text-link" data-profile-rename-open aria-label="${escape(name)} 이름 바꾸기">이름 바꾸기</button>${profiles.profiles.length > 1 ? `<span class="dot" aria-hidden="true">·</span><button type="button" class="text-link danger" data-profile-delete aria-label="${escape(name)} 프로필 지우기">지우기</button>` : ''}</span>`;
+  return `${profileSwitcher()}<div class="cart-head">${title}</div>
     ${groups.length ? groups.map(([type, items]) => `<section class="cart-group"><h3>${escape(type)}</h3><ul>${items.map(([s, i]) => `<li><span>${escape(s.name)}</span><button type="button" class="cart-remove" data-remove-name="${i}" aria-label="${escape(s.name)} 빼기">×</button></li>`).join('')}</ul></section>`).join('')
       : '<div class="cart-empty"><span aria-hidden="true">＋</span><p>전공·자격증·면허를 검색해 <strong>담아</strong> 보세요. 여러 개 담을수록 더 많은 군사특기를 찾을 수 있어요.</p></div>'}
     <p class="cart-saved" role="status">${saved}</p>
@@ -190,6 +233,11 @@ function renderProfile() {
     <aside class="profile-cart" aria-label="내 프로필">${profileCart()}</aside>
     </div>`;
 }
+// 프로필이 둘 이상이면 특기 찾기 화면에서도 바로 바꿀 수 있게 고르기 칸을 보여 준다.
+function profilePicker() {
+  if (profiles.profiles.length < 2) return '';
+  return `<div class="profile-picker"><label for="profile-select">쓸 프로필</label><select id="profile-select" name="profileSelect">${profiles.profiles.map(p => `<option value="${escape(p.id)}" ${p.id === profiles.active ? 'selected' : ''}>${escape(p.name)} (${p.selected.length}개)</option>`).join('')}</select></div>`;
+}
 function renderHome() {
   const recruitments = [...new Set(d1.specialties.filter(s => s.군 === conditions.branch).map(s => s.모집구분))].sort();
   const items = conditions.selected;
@@ -198,6 +246,7 @@ function renderHome() {
       <h2 class="card-title"><span class="step-no">1</span> 관심 군</h2>
       ${segmented('branch', BRANCHES, conditions.branch, '관심 군')}
       <h2 class="card-title"><span class="step-no">2</span> 내 프로필</h2>
+      ${profilePicker()}
       ${items.length ? `<div class="profile-summary"><ul>${items.slice(0, 8).map(s => `<li>${escape(s.name)} <small>${escape(s.type)}</small></li>`).join('')}${items.length > 8 ? `<li class="more">외 ${items.length - 8}개</li>` : ''}</ul><a class="button secondary" href="#/profile">프로필 수정</a></div>`
         : `<div class="profile-summary empty"><p>아직 담은 전공·자격증·면허가 없어요. 프로필을 만들면 나와 연결된 군사특기만 골라 볼 수 있어요.</p><a class="button secondary" href="#/profile">프로필 만들기</a></div>`}
       <details class="more-options" ${conditions.recruitment ? 'open' : ''}><summary>세부 조건 · 모집구분</summary>
@@ -414,6 +463,11 @@ main.addEventListener('input', event => {
   if (event.target.name === 'workText') { conditions.workText = event.target.value.slice(0, 500); clearAI(); }
 });
 main.addEventListener('keydown', event => {
+  if (event.target.id === 'profile-name' && event.key === 'Escape') {
+    event.preventDefault(); event.stopPropagation(); renamingProfile = false; render(false);
+    document.querySelector('[data-profile-rename-open]')?.focus({ preventScroll: true });
+    return;
+  }
   if (event.target.id !== 'name-search') return;
   if (event.key === 'Enter') {
     event.preventDefault();
@@ -443,12 +497,29 @@ main.addEventListener('change', event => {
   else if (name === 'recruitment') { conditions.recruitment = value; }
   else if (name === 'joinedOnly') { conditions.joinedOnly = checked; render(false); announce(document.querySelector('#result-count').textContent); }
   else if (name === 'aiEnabled') { conditions.aiEnabled = checked; clearAI(); }
+  else if (name === 'profileSelect') switchToProfile(value);
 });
 main.addEventListener('toggle', event => {
   if (event.target.matches('.unjoined-group')) unjoinedOpen = event.target.open;
 }, true);
+function commitRename(input) {
+  if (!renamingProfile) return;
+  renamingProfile = false;
+  const before = activeName();
+  profiles = renameProfile(profiles, profiles.active, input?.value);
+  persistProfiles(); render(false);
+  document.querySelector('[data-profile-rename-open]')?.focus({ preventScroll: true });
+  if (activeName() !== before) announce(`프로필 이름을 ‘${activeName()}’(으)로 바꿨어요.`);
+}
+main.addEventListener('submit', event => {
+  if (event.target.matches('[data-profile-rename]')) { event.preventDefault(); commitRename(event.target.querySelector('#profile-name')); }
+});
+main.addEventListener('focusout', event => {
+  // 이름 칸 밖으로 나가면(저장 버튼 제외) 쓴 이름을 저장한다.
+  if (event.target.id === 'profile-name' && !event.relatedTarget?.closest('[data-profile-rename]')) commitRename(event.target);
+});
 main.addEventListener('submit', event => { if (['conditions-form', 'profile-form'].includes(event.target.id)) { event.preventDefault(); location.hash = '/candidates'; } });
-main.addEventListener('reset', event => { event.preventDefault(); if (conditions.selected.length && !confirm('담아 둔 프로필을 모두 비울까요? 이 브라우저에 저장된 프로필도 지워져요.')) return; conditions = emptyConditions(); clearProfile(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
+main.addEventListener('reset', event => { event.preventDefault(); if (conditions.selected.length && !confirm(`${profileLabel()}에 담은 항목을 모두 비울까요? 이 브라우저에 저장된 내용도 지워져요.`)) return; conditions = emptyConditions(); clearProfile(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
 main.addEventListener('click', event => {
   if (event.target.closest('[data-start="guided"]')) { startGuided(); return; }
   const jump = event.target.closest('[data-jump]');
@@ -458,6 +529,35 @@ main.addEventListener('click', event => {
     return;
   }
   if (event.target.closest('[data-profile-advice]')) { event.preventDefault(); openDrawer(); advice.profileAdvice(); return; }
+  const switchButton = event.target.closest('[data-profile-switch]');
+  if (switchButton) { switchToProfile(switchButton.dataset.profileSwitch); document.querySelector(`[data-profile-switch="${CSS.escape(profiles.active)}"]`)?.focus({ preventScroll: true }); return; }
+  if (event.target.closest('[data-profile-add]')) {
+    const before = profiles;
+    profiles = addProfile(profiles, { branch: conditions.branch });
+    if (profiles === before) { announce(`프로필은 ${PROFILE_LIMIT}개까지 저장할 수 있어요.`); return; }
+    // 새 프로필은 빈 상태로 시작하고, 바로 이름을 쓸 수 있게 이름 칸을 연다.
+    renamingProfile = true;
+    persistProfiles(); activeChanged(); render(false);
+    const input = document.querySelector('#profile-name');
+    input?.focus(); input?.select();
+    announce(`새 프로필 ‘${activeName()}’을(를) 만들었어요. 이름을 바꾸고 전공·자격증을 담아 보세요.`);
+    return;
+  }
+  if (event.target.closest('[data-profile-rename-open]')) {
+    renamingProfile = true; render(false);
+    const input = document.querySelector('#profile-name'); input?.focus(); input?.select();
+    return;
+  }
+  if (event.target.closest('[data-profile-delete]')) {
+    const name = activeName();
+    if (!confirm(`‘${name}’ 프로필을 지울까요? 담아 둔 항목 ${conditions.selected.length}개도 함께 지워져요.`)) return;
+    profiles = removeProfile(profiles, profiles.active);
+    renamingProfile = false;
+    persistProfiles(); activeChanged(); render(false);
+    document.querySelector(`[data-profile-switch="${CSS.escape(profiles.active)}"]`)?.focus({ preventScroll: true });
+    announce(`‘${name}’ 프로필을 지웠어요. 지금은 ‘${activeName()}’ 프로필이에요.`);
+    return;
+  }
   if (event.target.closest('[data-source-link]')) {
     event.preventDefault();
     const target = document.querySelector('#data-sources');
@@ -540,6 +640,7 @@ const TOURS = {
   profile: [
     { selector: '#profile-form .segmented', text: '전공·자격·면허 중 무엇을 담을지 골라요.' },
     { selector: '#name-search', text: '여기에 이름을 입력하고 목록에서 고르면 담겨요.' },
+    { selector: '.profile-tabs', text: '“새 프로필”로 동생·친구 것이나 다른 경우도 따로 저장하고, 눌러서 바꿔 볼 수 있어요.' },
     { selector: '.profile-cart', text: '담은 항목은 여기 모여요. ×로 뺄 수 있어요.' },
     { selector: '.cart-submit', text: '다 담았으면 이 버튼으로 군사특기를 찾아요.' },
   ],
@@ -646,7 +747,7 @@ async function start() {
     window.addEventListener('hashchange', () => { render(); routeTip(); });
     window.addEventListener('storage', event => {
       if (event.key === storageKey || event.key === null) { compared = readCompare(); if (location.hash === '#/compare') render(false); else updateCompare(); }
-      if (event.key === profileKey || event.key === null) syncProfile();
+      if ([PROFILES_KEY, LEGACY_PROFILE_KEY].includes(event.key) || event.key === null) syncProfile();
     });
   } catch {
     main.innerHTML = `<section class="empty panel" role="alert"><h1>공식 자료를 불러오지 못했습니다</h1><p>정적 서버와 연결 상태를 확인한 뒤 다시 시도해 주세요. 지원 가능 여부를 판단할 수 없습니다.</p>${source({ source: URLS.d1 }, '조회 실패 · 확인 불가')}${source({ source: URLS.d2 }, '조회 실패 · 확인 불가')}<button class="button primary" data-reload>다시 불러오기</button></section>`;
