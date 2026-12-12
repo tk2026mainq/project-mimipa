@@ -90,8 +90,27 @@ export function createMascot({ onOpen }) {
     root.classList.remove('talking'); void root.offsetWidth; root.classList.add('talking');
     talkTimer = setTimeout(() => root.classList.remove('talking'), Math.max(600, Math.min(1500, msLong)));
   }
-  function say(text, { actions = [], ms = 6000, typing = true } = {}) {
+  // 휴대폰처럼 좁은 화면에서는 말풍선이 본문 아래쪽(검색 칸·버튼 등)을 오래 가린다.
+  // 화면 도착 인사처럼 사용자가 부르지 않은 말풍선은 스크롤하거나 다른 곳을 누르거나 입력을 시작하면 접는다.
+  const narrow = () => matchMedia('(max-width: 600px)').matches;
+  let unwatch = null;
+  function dismissOnInteract() {
+    const startY = scrollY;
+    const away = event => { if (!root.contains(event.target)) hush(); };
+    const onScroll = () => { if (Math.abs(scrollY - startY) > 80) hush(); };
+    addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('focusin', away, true);
+    unwatch = () => {
+      removeEventListener('scroll', onScroll);
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('focusin', away, true);
+      unwatch = null;
+    };
+  }
+  function say(text, { actions = [], ms = 6000, typing = true, unprompted = false } = {}) {
     clearTimeout(bubbleTimer);
+    unwatch?.();
     const p = bubble.querySelector('p');
     clearInterval(typeTimer);
     let typeMs = 0;
@@ -114,8 +133,9 @@ export function createMascot({ onOpen }) {
     bubble.hidden = false;
     talk(typeMs + 450);
     if (!actions.length && ms) bubbleTimer = setTimeout(hush, ms);
+    if (unprompted && narrow()) dismissOnInteract();
   }
-  function hush() { bubble.hidden = true; bubble._actions = []; clearInterval(typeTimer); }
+  function hush() { unwatch?.(); bubble.hidden = true; bubble._actions = []; clearInterval(typeTimer); }
   // 표정: happy(웃는 눈) · surprised(동그란 입) · sleepy(감은 눈 + z)
   let moodTimer;
   function mood(name, ms = 1600) {
