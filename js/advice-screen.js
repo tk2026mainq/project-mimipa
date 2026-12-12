@@ -14,7 +14,7 @@ import { AGENT_URL, renderAgentAnswer, runAgent } from './agent.js';
 import { createMimiReporter, reportConfirmHtml } from './mimi-report.js';
 
 const fallbackNote = `<p class="hint advice-generation-note">${FALLBACK_NOTE}</p>`;
-const agentFailedNote = '<p class="hint advice-generation-note">미미가 자연스러운 답을 만들지 못해 정해진 방식으로 찾았어요. <button type="button" class="text-link report-mimi" data-report-mimi aria-expanded="false">이 대화 보내기</button></p>';
+const agentFailedNote = '<p class="hint advice-generation-note">미미가 자연스러운 답을 만들지 못해 정해진 방식으로 찾았어요. <button type="button" class="text-link report-mimi" data-report-mimi aria-expanded="false">오류 보고</button></p>';
 const FOLLOW_UPS = {
   P01: ['P07', 'P05'], P02: ['P01', 'P03'], P03: ['P05', 'P07'], P04: ['P07', 'P03'], P05: ['P07', 'P03'],
   P06: ['P07', 'P05'], P07: ['P05', 'P03'], P13: ['P07', 'P05'],
@@ -309,7 +309,7 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
     thread.lastElementChild.scrollIntoView({ block: 'nearest' });
   }
 
-  // '이 대화 보내기': 먼저 보낼 내용을 보여 주는 확인 단계를 띄우고, '보내기'를 눌러야 의견 저장소로 보낸다(프로필·앞 대화 제외).
+  // '오류 보고': 먼저 보낼 내용을 보여 주는 확인 단계를 띄우고, '보내기'를 눌러야 의견 저장소로 보낸다(프로필·앞 대화 제외).
   function openReport(turn, button) {
     const item = button.closest('.advice-thread > li');
     if (!turn?.trace || button.disabled || !item) return;
@@ -332,24 +332,24 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
     const status = form.querySelector('[data-report-status]');
     if (send.disabled) return;
     send.disabled = true;
-    status.textContent = '보내는 중…';
+    status.textContent = '보고하는 중…';
     const result = await reporter.user({ question: turn.question, trace: turn.trace, shown: turn.shown, note: form.querySelector('[data-report-note]').value });
     if (!form.isConnected) return;
     if (result.ok) {
       const item = form.closest('.advice-thread > li');
       const button = item.querySelector('[data-report-mimi]');
       form.remove();
-      if (button) { button.textContent = '보냈어요, 고마워요!'; button.disabled = true; button.removeAttribute('aria-expanded'); }
+      if (button) { button.textContent = '보고했어요, 고마워요!'; button.disabled = true; button.removeAttribute('aria-expanded'); }
       return;
     }
-    status.textContent = result.status === 429 ? '조금 전에 여러 번 보내셨어요. 10분쯤 뒤에 다시 보내 주세요.' : '지금은 보내지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
+    status.textContent = result.status === 429 ? '조금 전에 여러 번 보내셨어요. 10분쯤 뒤에 다시 보고해 주세요.' : '지금은 보고하지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
     send.disabled = false;
   }
 
   function mount(container) {
     root = container.querySelector('.advice');
     thread = root.querySelector('.advice-thread');
-    // 받는 곳이 설정됐을 때만 '이 대화 보내기' 버튼을 보인다.
+    // 받는 곳이 설정됐을 때만 '오류 보고' 버튼을 보인다.
     const mounted = root;
     reporter.isEnabled().then(on => mounted.classList.toggle('can-report', on));
     for (const turn of turns) {

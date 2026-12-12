@@ -1,4 +1,4 @@
-// 미미 대화 기록 리포트: 미미 답변이 검사에 걸렸거나 실패했을 때(자동), 또는 사용자가 '이 대화 보내기'를 눌렀을 때
+// 미미 대화 기록 리포트: 미미 답변이 검사에 걸렸거나 실패했을 때(자동), 또는 사용자가 '오류 보고'를 눌렀을 때
 // 그 한 차례(질문·미미의 원래 답·뺀 문장과 이유·부른 도구)를 의견 보내기와 같은 비공개 저장소에 이슈로 남긴다.
 // 프로필 내용·앞 대화·IP는 보내지 않는다. 받는 곳이 설정되지 않았으면(/api/feedback enabled=false) 아무것도 하지 않는다.
 import { FEEDBACK_URL, collectContext } from './feedback.js';
@@ -66,14 +66,14 @@ export function createMimiReporter({ request = (...args) => fetch(...args), win 
   };
 }
 
-// '이 대화 보내기'를 누르면 바로 보내지 않고, 보낼 내용을 보여 주는 확인 단계를 먼저 띄운다.
+// '오류 보고'를 누르면 바로 보내지 않고, 보낼 내용을 보여 주는 확인 단계를 먼저 띄운다.
 export const NOTE_MAX = 500;
 export function reportConfirmHtml({ question, shown = '', trace }) {
   const answer = clip(shown || '(화면에 보인 미미 답이 없어요. 정해진 방식으로 넘어간 경우예요.)', 160);
   const more = [...String(shown)].length > 160 ? '…' : '';
   const drops = trace?.drops?.length ?? 0;
-  return `<form class="report-confirm" data-report-form aria-label="이 대화 보내기 확인">
-    <p class="report-confirm-title"><strong>이 대화를 보낼까요?</strong></p>
+  return `<form class="report-confirm" data-report-form aria-label="오류 보고 확인">
+    <p class="report-confirm-title"><strong>이 답변의 오류를 보고할까요?</strong></p>
     <p class="hint">미미 답을 고치는 데만 써요. 비공개 저장소에 저장되고, 프로필·앞 대화·IP는 보내지 않아요.</p>
     <dl class="report-confirm-list">
       <dt>질문</dt><dd>${escape(clip(question, 160))}</dd>
@@ -83,7 +83,7 @@ export function reportConfirmHtml({ question, shown = '', trace }) {
     <label class="report-confirm-note"><span>무엇이 이상했나요? <small class="report-optional">(선택)</small></span>
       <textarea data-report-note maxlength="${NOTE_MAX}" rows="2" placeholder="예: 날짜가 빠졌어요, 문장이 어색해요"></textarea></label>
     <div class="report-confirm-actions">
-      <button type="submit" class="button primary" data-report-send>보내기</button>
+      <button type="submit" class="button primary" data-report-send>보고하기</button>
       <button type="button" class="button secondary" data-report-cancel>취소</button>
     </div>
     <p class="hint" role="status" data-report-status></p>

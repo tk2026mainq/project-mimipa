@@ -969,7 +969,7 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .invite-mimi [data-hat] { display: none; }
 body:not([data-branch]) .invite-mimi [data-hat="army"], body[data-branch="army"] .invite-mimi [data-hat="army"], body[data-branch="navy"] .invite-mimi [data-hat="navy"], body[data-branch="air"] .invite-mimi [data-hat="air"], body[data-branch="marine"] .invite-mimi [data-hat="marine"] { display: inline; }
 
-/* 미미 대화 기록 리포트: '이 대화 보내기'(받는 곳이 설정됐을 때만 보임) */
+/* 미미 대화 기록 리포트: '오류 보고'(받는 곳이 설정됐을 때만 보임) */
 .advice:not(.can-report) .report-mimi { display: none; }
 .advice-generation-note .report-mimi { min-height: 32px; padding: 0 .2em; font-size: inherit; color: var(--green); }
 .advice-next .report-mimi { color: var(--muted); }

@@ -301,5 +301,5 @@ export function renderAgentAnswer(result, { tools, mentioned = [] }) {
     <div class="agent-text">${result.html}</div>
     ${chips ? `<div class="agent-chips">${chips}</div>` : ''}${official}${facts}
     <small class="meta">파란 글씨의 숫자·날짜는 AI가 아니라 앱이 병무청 자료에서 직접 넣은 값이에요. 합격 가능성이나 지원 자격은 판단하지 않아요.</small>
-    <div class="advice-next"><button type="button" class="button text-button" data-structured>자료 카드로 다시 보기</button><button type="button" class="button text-button report-mimi" data-report-mimi aria-expanded="false">이 대화 보내기</button></div></section>`;
+    <div class="advice-next"><button type="button" class="button text-button" data-structured>자료 카드로 다시 보기</button><button type="button" class="button text-button report-mimi" data-report-mimi aria-expanded="false">오류 보고</button></div></section>`;
 }
