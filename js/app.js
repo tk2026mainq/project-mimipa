@@ -5,6 +5,7 @@ import { createSimilarityClient } from './ai.js';
 import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
 import { createMascot, mimiSvg } from './mascot.js';
+import { renderGuide } from './guide.js';
 import { escape, URLS, link, official, raw, dateMarkup, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
 
 const main = document.querySelector('#main');
@@ -353,6 +354,7 @@ function render(focus = true) {
     openDrawer();
   }
   else if (location.hash === '#/compare') { main.innerHTML = renderCompare(); active = 'compare'; }
+  else if (location.hash === '#/guide') { main.innerHTML = renderGuide(); active = 'guide'; }
   else if (location.hash.startsWith('#/position/')) {
     let id; try { id = decodeURIComponent(location.hash.slice('#/position/'.length)); } catch { /* invalid URL */ }
     const p = positions.find(p => p.id === id);
@@ -440,6 +442,12 @@ main.addEventListener('submit', event => { if (['conditions-form', 'profile-form
 main.addEventListener('reset', event => { event.preventDefault(); if (conditions.selected.length && !confirm('담아 둔 프로필을 모두 비울까요? 이 브라우저에 저장된 프로필도 지워져요.')) return; conditions = emptyConditions(); clearProfile(); changedConditions(); render(false); document.querySelector('input[name=branch]:checked')?.focus(); });
 main.addEventListener('click', event => {
   if (event.target.closest('[data-start="guided"]')) { startGuided(); return; }
+  const jump = event.target.closest('[data-jump]');
+  if (jump) {
+    const target = document.getElementById(jump.dataset.jump);
+    target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return;
+  }
   if (event.target.closest('[data-profile-advice]')) { event.preventDefault(); openDrawer(); advice.profileAdvice(); return; }
   if (event.target.closest('[data-source-link]')) {
     event.preventDefault();
@@ -504,13 +512,14 @@ function closeDrawer() {
 }
 drawer.querySelector('.drawer-close').addEventListener('click', closeDrawer);
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !drawer.hidden) closeDrawer(); });
-const routeKey = () => isHome() ? '' : isSearch() ? 'home' : isProfile() ? 'profile' : location.hash === '#/candidates' ? 'candidates' : location.hash === '#/compare' ? 'compare' : location.hash.startsWith('#/position/') ? 'detail' : '';
+const routeKey = () => isHome() ? '' : isSearch() ? 'home' : isProfile() ? 'profile' : location.hash === '#/candidates' ? 'candidates' : location.hash === '#/compare' ? 'compare' : location.hash === '#/guide' ? 'guide' : location.hash.startsWith('#/position/') ? 'detail' : '';
 const TIPS = {
   home: () => conditions.selected.length ? '프로필이 준비됐어요! 관심 군을 고르고 아래 버튼을 눌러 보세요.' : '안녕하세요, 미미예요! 먼저 “내 프로필”에 전공이나 자격증을 담아 볼까요?',
   profile: () => '전공·자격증·면허를 검색해서 담아 주세요. 담은 건 이 브라우저에 저장돼요.',
   candidates: () => '모집구분 버튼으로 후보를 좁혀 보세요. 마음에 들면 비교함에 담기!',
   compare: () => '담은 특기를 나란히 비교하는 곳이에요. 궁금한 건 저를 눌러 물어보세요.',
   detail: () => '모집 조건 원문과 일정을 확인할 수 있어요.',
+  guide: () => '입대 과정과 특기 뜻을 정리했어요. 궁금한 특기는 “특기 찾기”에서 찾아봐요!',
 };
 const TOURS = {
   home: [
