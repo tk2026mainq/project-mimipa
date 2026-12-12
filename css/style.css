@@ -936,10 +936,35 @@ body.has-mimi.drawer-open .toast:not(:empty) { position: fixed; width: max-conte
 .feedback-error { padding: .55rem .75rem; border-radius: .5rem; background: #fdecec; color: #a12a2a; font-size: .875rem; }
 .feedback-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .4rem; }
 .feedback-actions .button { min-height: 42px; }
-.invite-body { gap: .5rem; }
-.invite-body .demo-badge { justify-self: start; }
-.invite-body h3 { margin-top: .5rem; font-size: .95rem; }
-.invite-body p, .invite-steps { font-size: .9rem; color: #3a4660; }
-.invite-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: .25rem; }
+.invite-dialog { overflow-x: hidden; }
+.invite-hero { position: relative; display: flex; align-items: center; gap: 1rem; padding: 1.5rem 1.4rem 1.3rem; color: white; background: radial-gradient(circle at 12% 30%, #3459e6 0, transparent 55%), linear-gradient(135deg, #1b2a4a, #22336b 60%, #2a3f8a); }
+.invite-hero::after { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: #f2c14e22; }
+.invite-hero h2 { margin: .45rem 0 .35rem; font-size: 1.3rem; letter-spacing: -.03em; }
+.invite-hero p { font-size: .92rem; color: #dfe6ff; line-height: 1.6; }
+.invite-hero strong { color: #f2c14e; }
+.invite-mimi { flex: none; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 50% 55%, #ffffff40, transparent 68%); filter: drop-shadow(0 10px 16px #0006); }
+.invite-mimi svg { width: 100%; height: 100%; overflow: visible; }
+.invite-mimi .mimi-body-g { animation: mimi-bob 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom center; }
+.invite-body { gap: .9rem; padding-top: 1.1rem; }
+.invite-features { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.invite-features li { display: grid; align-content: start; gap: .2rem; padding: .75rem .8rem; border: 1px solid var(--line); border-radius: .8rem; background: #fafbfe; }
+.invite-features li.ai { border-color: #b9c8f7; background: linear-gradient(160deg, #eef2fd, #f8f9ff); box-shadow: 0 4px 14px #3459e61f; }
+.invite-features strong { font-size: .9rem; }
+.invite-features small { font-size: .78rem; color: var(--muted); line-height: 1.5; }
+.invite-ico { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; margin-bottom: .2rem; border-radius: .55rem; background: white; color: var(--green); font-size: 1rem; font-weight: 800; box-shadow: 0 1px 3px #1b2a4a1a; }
+.invite-features li.ai .invite-ico { background: var(--green); color: white; }
+.invite-body h3 { display: flex; align-items: baseline; gap: .5rem; margin-bottom: .45rem; font-size: .95rem; }
+.invite-body h3 span { font-size: .78rem; font-weight: 600; color: var(--green); }
+.invite-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: .4rem; }
+.invite-steps li { position: relative; padding-left: 2rem; font-size: .88rem; color: #3a4660; counter-increment: step; }
+.invite-steps li::before { content: counter(step); position: absolute; left: 0; top: .05rem; display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--navy, #1b2a4a); color: white; font-size: .75rem; font-weight: 800; }
+.invite-how { padding: .85rem .95rem; border-radius: .8rem; background: #fff8e6; border: 1px solid #f5dc9a; }
+.invite-how p { font-size: .88rem; color: #3a4660; }
+.invite-how small { display: block; margin-top: .35rem; font-size: .78rem; color: #9a5b0a; }
+.invite-chip { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: var(--navy, #1b2a4a); color: white; font-size: .8rem; font-weight: 700; }
+@media (max-width: 560px) { .invite-features { grid-template-columns: 1fr; } .invite-features li { grid-template-columns: auto 1fr; column-gap: .65rem; } .invite-features .invite-ico { grid-row: span 2; margin: 0; } .invite-hero { padding: 1.2rem 1.1rem 1.1rem; } .invite-mimi { width: 68px; height: 68px; } .invite-hero h2 { font-size: 1.12rem; } }
+@media (prefers-reduced-motion: reduce) { .invite-mimi .mimi-body-g { animation: none; } }
 @media (max-width: 480px) { .feedback-actions .button { flex: 1; } .feedback-scale span { font-size: .8rem; } .feedback-item-head label { display: none; } }
-.invite-body h2:focus, .feedback-done h2:focus { outline: none; }
+.invite-dialog h2:focus, .feedback-done h2:focus { outline: none; }
+.invite-mimi [data-hat] { display: none; }
+body:not([data-branch]) .invite-mimi [data-hat="army"], body[data-branch="army"] .invite-mimi [data-hat="army"], body[data-branch="navy"] .invite-mimi [data-hat="navy"], body[data-branch="air"] .invite-mimi [data-hat="air"], body[data-branch="marine"] .invite-mimi [data-hat="marine"] { display: inline; }

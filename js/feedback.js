@@ -2,6 +2,8 @@
 // - 간단 모드: 한 줄 의견. 상세 모드: 주제별로 여러 건 + 선택 질문(지금 상황, 도움 정도 1~10).
 // - 서버(api/feedback.mjs)가 받는 곳(비공개 GitHub 저장소)이 설정돼 있다고 답할 때만 보인다.
 // - 안내 줄은 헤더 위에 있고 따라 내려오지 않아서, 화면을 가리거나 미미(오른쪽 아래)와 겹치지 않는다.
+import { mimiSvg } from './mascot.js';
+
 export const FEEDBACK_URL = '/api/feedback';
 export const MESSAGE_MIN = 5;
 export const MESSAGE_MAX = 500;
@@ -267,23 +269,36 @@ function showInvite(openFeedback, storage) {
   invite.className = 'feedback-dialog invite-dialog';
   invite.setAttribute('aria-labelledby', 'invite-title');
   invite.innerHTML = `
+    <div class="invite-hero">
+      <div class="invite-mimi" aria-hidden="true">${mimiSvg()}</div>
+      <div>
+        <span class="demo-badge">시연판</span>
+        <h2 id="invite-title" tabindex="-1">미미파 시연에 와 주셔서 고마워요</h2>
+        <p>전공·자격증만 알려 주면, AI 도우미 <strong>미미</strong>가 병무청 공식 자료로 나에게 맞는 군사특기를 함께 찾아 줘요.</p>
+      </div>
+    </div>
     <div class="invite-body">
-      <span class="demo-badge">시연판</span>
-      <h2 id="invite-title" tabindex="-1">미미파 시연에 와 주셔서 고마워요</h2>
-      <p>미미파는 <strong>내 전공·자격증과 연결된 군사특기</strong>를 찾아 비교해 보는 서비스예요. 병무청 공공데이터로 모집 조건과 일정을 보여 주고, 마스코트 미미에게 궁금한 걸 물어볼 수도 있어요. 수업 프로젝트로 만들고 있는 시연판이에요.</p>
-      <h3>부탁드려요</h3>
-      <p>5분쯤 편하게 써 보시고 느낀 점을 알려 주세요. 좋았던 점도 좋지만, <strong>불편했던 점이나 헷갈렸던 말</strong>이 가장 큰 도움이 돼요.</p>
-      <h3>이렇게 써 보세요</h3>
-      <ol class="invite-steps">
-        <li><strong>내 프로필</strong>에 전공이나 자격증을 넣어 보세요. 입대 전 계획만 있어도 괜찮아요.</li>
-        <li><strong>후보 목록</strong>과 <strong>비교함</strong>에서 군사특기를 골라 비교해 보세요.</li>
-        <li>오른쪽 아래 <strong>미미</strong>를 눌러 궁금한 걸 물어보세요.</li>
-      </ol>
-      <h3>의견 보내는 법</h3>
-      <p>화면 맨 위 <strong>의견 보내기</strong> 버튼을 언제든 누르면 돼요. 한 줄로 짧게 써도 되고, <strong>상세 피드백</strong>에서 주제별로 나눠 쓰고 짧은 질문에 답할 수도 있어요. 이름·연락처 같은 개인정보는 적지 마세요.</p>
+      <ul class="invite-features">
+        <li class="ai"><span class="invite-ico" aria-hidden="true">✦</span><strong>AI 미미에게 묻기</strong><small>"정보처리기사 있으면 어디가 좋아?"처럼 편하게 물어보면 병무청 자료를 찾아 근거와 함께 답해요</small></li>
+        <li><span class="invite-ico" aria-hidden="true">⌕</span><strong>내 조건으로 찾기</strong><small>전공·자격증과 연결된 육군·해군·공군·해병 군사특기만 골라 보여 줘요</small></li>
+        <li><span class="invite-ico" aria-hidden="true">⇆</span><strong>한눈에 비교</strong><small>모집 조건과 일정을 나란히 놓고 비교해요</small></li>
+      </ul>
+      <section class="invite-ask">
+        <h3>이렇게 써 보세요 <span>5분이면 충분해요</span></h3>
+        <ol class="invite-steps">
+          <li><strong>내 프로필</strong>에 전공이나 자격증을 넣어 보세요. 계획만 있어도 괜찮아요.</li>
+          <li>오른쪽 아래 <strong>미미</strong>를 눌러 궁금한 걸 물어보세요. AI 답변이 얼마나 쓸모 있었는지가 특히 궁금해요.</li>
+          <li><strong>후보 목록</strong>과 <strong>비교함</strong>에서 군사특기를 골라 비교해 보세요.</li>
+        </ol>
+      </section>
+      <section class="invite-how">
+        <h3>의견은 이렇게 보내 주세요</h3>
+        <p>화면 맨 위 <span class="invite-chip">의견 보내기</span> 버튼을 언제든 누르면 돼요. 한 줄도 좋고, <strong>상세 피드백</strong>에서 주제별로 나눠 써 주시면 더 큰 도움이 돼요. 좋았던 점보다 <strong>불편했던 점, 헷갈렸던 말</strong>이 가장 반가워요.</p>
+        <small>이름·연락처 같은 개인정보는 적지 마세요.</small>
+      </section>
       <div class="feedback-actions">
         <button type="button" class="button secondary" data-invite="feedback">바로 의견 쓰기</button>
-        <button type="button" class="button primary" data-invite="start">둘러보기 시작</button>
+        <button type="button" class="button primary" data-invite="start">미미와 둘러보기</button>
       </div>
     </div>`;
   document.body.append(invite);
