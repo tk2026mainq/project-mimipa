@@ -1,0 +1,25 @@
+# 일회성 조사(병합하지 않음): tools/d3-coverage 브랜치에서만 돈다.
+name: d3-coverage
+on:
+  push:
+    branches: [tools/d3-coverage]
+    paths: [tools/d3-coverage.mjs, .github/workflows/d3-coverage.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/d3-coverage.mjs
+      - name: 결과를 이 브랜치에 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add -f tools/out/d3-coverage.json
+          git commit -m "d3-coverage 결과"
+          git push
