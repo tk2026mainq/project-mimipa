@@ -607,6 +607,7 @@ function openDrawer() {
   // 열 때마다 다시 그려 프로필 변경을 반영한다. 대화 내역(turns)은 advice 화면이 기억한다.
   drawer.querySelector('.drawer-body').innerHTML = advice.html();
   advice.mount(drawer.querySelector('.drawer-body'));
+  if (drawer.classList.contains('expanded') !== wantExpanded) setExpanded(wantExpanded, { walk: false, remember: false });
   drawer.hidden = false;
   backdrop.hidden = false;
   document.body.classList.add('drawer-open');
@@ -617,17 +618,26 @@ function openDrawer() {
 }
 // 크게 보기: 화면 가운데에 넓게 펼친다(다시 누르면 원래 크기). 이번 방문 동안 고른 크기를 기억한다.
 const expandButton = drawer.querySelector('.drawer-expand');
-function setExpanded(on, { walk = true } = {}) {
+let wantExpanded = false;
+function setExpanded(on, { walk = true, remember = true } = {}) {
   drawer.classList.toggle('expanded', on);
   document.body.classList.toggle('drawer-expanded', on && !drawer.hidden);
   expandButton.setAttribute('aria-pressed', String(on));
   expandButton.setAttribute('aria-label', on ? '대화창 원래 크기로' : '대화창 크게 보기');
   expandButton.title = on ? '원래 크기로' : '크게 보기';
-  try { sessionStorage.setItem('mimi.expanded', on ? '1' : ''); } catch { /* ignore */ }
+  if (remember) { wantExpanded = on; try { sessionStorage.setItem('mimi.expanded', on ? '1' : ''); } catch { /* ignore */ } }
   if (walk && !drawer.hidden) mascot?.setOpen(true, drawer);
 }
 expandButton.addEventListener('click', () => setExpanded(!drawer.classList.contains('expanded')));
 try { if (sessionStorage.getItem('mimi.expanded')) setExpanded(true, { walk: false }); } catch { /* ignore */ }
+// 크게 본 채로 답 속 링크(군사특기 상세, 후보 목록 등)를 누르면 뒤 화면만 바뀌어 보이지 않는다.
+// 화면이 바뀌면 원래 크기로 줄여 바뀐 화면을 보여 준다. 고른 크기는 그대로 기억해 다음에 열 때 다시 크게 연다.
+// 휴대폰은 원래 크기의 시트도 화면 대부분을 덮으므로 아예 닫는다(대화 내용은 남아 미미를 누르면 이어서 볼 수 있다).
+addEventListener('hashchange', () => {
+  if (drawer.hidden) return;
+  if (innerWidth <= 600) closeDrawer();
+  else if (drawer.classList.contains('expanded')) setExpanded(false, { remember: false });
+});
 function closeDrawer() {
   drawer.hidden = true;
   document.body.classList.remove('drawer-expanded');
