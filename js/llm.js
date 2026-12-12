@@ -38,6 +38,18 @@ function maskLinks(answer, allowedLinks) {
   return masked;
 }
 
+// 원문에서 문장 경계(처음, 문장부호·근거 ID 뒤)에 있는 해당 문장과 끝 문장부호를 지운다. 못 찾으면 null.
+function dropSentences(answer, dropped) {
+  let text = answer;
+  for (const sentence of dropped) {
+    const escaped = sentence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`(^|[.!?。！？\\]\\n]\\s*)${escaped}\\s*[.!?。！？]*\\s*`, 'u');
+    if (!pattern.test(text)) return null;
+    text = text.replace(pattern, '$1');
+  }
+  return text.trim();
+}
+
 export function verifyAnswer(json, { facts, allowedLinks }) {
   let result;
   try { result = JSON.parse(json); } catch { return null; }
@@ -54,16 +66,23 @@ export function verifyAnswer(json, { facts, allowedLinks }) {
   // Accept citations immediately before or after their sentence's final punctuation.
   const punctuated = masked.replace(/([.!?。！？])\s*((?:\[f\d+\]\s*)+)/g, '$2$1 ');
   const sentences = punctuated.split(/(?<!\d)\.|\.(?!\d)|[!?。！？\n]+/u).map(s => s.trim()).filter(Boolean);
-  if (!sentences.length || sentences.length > 6) return null;
-  let uncited = 0;
+  if (!sentences.length || sentences.length > 10) return null;
+  let uncited = 0, cited = 0;
+  const dropped = [];
   for (const sentence of sentences) {
     const ids = [...sentence.matchAll(citation)].map(match => match[1]);
-    // 숫자·수량 표현이 없는 제안 문장은 두 개까지 근거 없이 허용한다(예: 비교함에 담아 보세요).
     if (!ids.length) {
-      // 제안형 어미(…세요, …어때요)로 끝나는 문장만 허용해 근거 없는 단정을 막는다.
-      if (++uncited > 2 || /\p{N}/u.test(sentence) || (sentence.match(writtenCount) || []).length || !/(세요|어때요)$/.test(sentence)) return null;
+      // 근거 없는 문장에 숫자·수량이 있으면 지어낸 값일 수 있으므로 답변 전체를 버린다.
+      // '다시 한번', '한 번'은 수량이 아니라 말버릇이므로 세지 않는다.
+      const plain = sentence.replace(/(?:다시\s*)?한\s*번/g, '');
+      if (/\p{N}/u.test(sentence) || (plain.match(writtenCount) || []).length) return null;
+      // 제안형 어미(…세요, …어때요)로 끝나는 문장은 두 개까지 그대로 둔다(예: 비교함에 담아 보세요).
+      // 나머지(‘관심이 있으시군요’ 같은 인사·공감, 근거 없는 단정)는 화면에 보이지 않게 뺀다.
+      if (/(세요|어때요)$/.test(sentence) && ++uncited <= 2) continue;
+      dropped.push(sentence);
       continue;
     }
+    cited++;
     if (ids.some(id => !used.has(id))) return null;
     ids.forEach(id => seen.add(id));
     const claim = sentence.replace(citation, '').trim();
@@ -73,8 +92,9 @@ export function verifyAnswer(json, { facts, allowedLinks }) {
     if ((claim.match(number) || []).some(token => !numbers.has(compact(token)))) return null;
     if ((claim.match(writtenCount) || []).some(token => !values.some(value => compact(value).includes(compact(token))))) return null;
   }
-  if (seen.size !== used.size) return null;
-  return { answer, usedFactIds: [...used], chart: result.chart };
+  if (seen.size !== used.size || !cited || sentences.length - dropped.length > 6) return null;
+  const kept = dropSentences(answer, dropped);
+  return kept && { answer: kept, usedFactIds: [...used], chart: result.chart };
 }
 
 export async function requestAnswer(payload, { url = RELAY_URL, fetcher = fetch, timeout = 8000 } = {}) {

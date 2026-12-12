@@ -32,11 +32,23 @@ test('verifier rejects invented, uncited, malformed, overlong or prohibited outp
     json('코드는 3이에요 [f3].', ['f3']), json('30개예요 [f1]. 별도 일정입니다 [f2].', ['f1', 'f2']),
     json('확인된 값은 15.2%예요 [f2].', ['f2']), json('확인일은 2026년 11월 30일 [f1].'),
     json('접수는 2026년 11월 30일 14:01이에요 [f2].', ['f2']),
-    json('기한은 확정입니다. 자료에도 있어요 [f1].'), json('자료예요 [f1]. '.repeat(7)), json('자료예요 [f1]. 담아 보세요. 확인해 보세요. 살펴보세요.'), json('면접이 없어요. 자료예요 [f1].'),
+    json('자료예요 [f1]. '.repeat(7)), json('관심이 있으시군요. 면접은 2번이에요. 자료예요 [f1].'), json('자료예요 [f1]. 두 번 확인해 보세요.'),
+    json('관심이 있으시군요. 궁금하셨죠. 반가워요. 자료예요 [f1]. '.repeat(1) + '자료예요 [f1]. '.repeat(6)),
     ...['합격', '지원 불가', '지원할 수 없는', '확실히', '보장', 'https://evil.test', allowed + '1',
       'www.evil.test', '알수없는주소.kr', 'localhost:8080', 'evil.test', '//evil.test', 'ftp://evil.test', 'javascript:alert(1)', '<img>', '두 개', '５０개']
       .map(word => json('자료 ' + word + ' [f1].')),
   ]) assert.equal(verifyAnswer(answer, payload), null, answer);
+});
+
+test('verifier hides uncited greetings and claims without numbers instead of discarding the answer', () => {
+  for (const [answer, kept] of [
+    ['육군 사이버작전병에 관심이 있으시군요. 확인된 값은 1250개예요 [f1]. 비교함에 담아 보세요.', '확인된 값은 1250개예요 [f1]. 비교함에 담아 보세요.'],
+    ['확인된 값은 1250개예요 [f1]. 궁금증이 조금은 풀리셨기를 바라요. 공고를 확인해 보세요.', '확인된 값은 1250개예요 [f1]. 공고를 확인해 보세요.'],
+    ['기한은 확정입니다. 자료에도 있어요 [f1].', '자료에도 있어요 [f1].'],
+    ['면접이 없어요. 자료예요 [f1].', '자료예요 [f1].'],
+    ['자료예요 [f1]. 담아 보세요. 확인해 보세요. 살펴보세요.', '자료예요 [f1]. 담아 보세요. 확인해 보세요.'],
+    ['자료예요 [f1]. 공고에서 일정을 다시 한번 확인해 보세요.', '자료예요 [f1]. 공고에서 일정을 다시 한번 확인해 보세요.'],
+  ]) assert.equal(verifyAnswer(json(answer), payload)?.answer, kept, answer);
 });
 
 test('request uses only the contract and falls back on disabled, empty, timeout or upstream failure', async () => {
