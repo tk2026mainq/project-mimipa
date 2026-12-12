@@ -142,6 +142,7 @@ tr > th:first-child { min-width: 130px; width: 150px; max-width: 150px; position
 .storage-warning { background: #fff3d8; color: #775014; padding: .8rem 1.25rem; font-size: .875rem; }
 .loading { padding: 4rem 0; text-align: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.ext-icon { display: inline-block; flex: none; width: .85em; height: .85em; margin-left: .25em; vertical-align: -.08em; }
 @media (min-width: 720px) {
   main { padding-top: 3rem; }
   .hero { grid-template-columns: 1.5fr 1fr; gap: 3rem; padding-bottom: 3rem; }
