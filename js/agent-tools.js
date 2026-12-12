@@ -29,7 +29,8 @@ function newestRound(specialty) {
   valid.sort((a, b) => Number(b.년도) - Number(a.년도) || Number(b.회차) - Number(a.회차));
   return valid.length ? valid.filter(s => s.년도 === valid[0].년도 && s.회차 === valid[0].회차) : [];
 }
-const yesNo = code => code === 'Y' ? '예' : code === 'N' ? '아니요' : '';
+const HAS = { Y: '있음', N: '없음' };
+const YES = { Y: '예', N: '아니요' };
 const bound = value => typeof value === 'string' && value.trim() ? value.trim() : '';
 
 function withTimeout(promise, ms) {
@@ -59,6 +60,7 @@ export function createAgentTools(context, catalog) {
   function name(text) { if (text) names.add(String(text)); return text; }
   function ref(p) {
     if (!refOf.has(p.id)) {
+      // ref는 도구 호출용 ID다. 모델이 답변에 적어도 앱이 지운다.
       const id = `s${refs.size + 1}`;
       refs.set(id, p); refOf.set(p.id, id);
       name(p.특기명); name(p.모집구분);
@@ -97,9 +99,9 @@ export function createAgentTools(context, catalog) {
     if (!c) return { 선발조건: '자료에 없음' };
     const t = title(p);
     const out = {};
-    for (const [field, label] of [['면접실시여부', '면접 실시'], ['연간모집여부', '연간 모집'], ['1차선발여부', '1차 선발'], ['직업계고모집여부', '직업계고 모집']]) {
+    for (const [field, label, words] of [['면접실시여부', '면접', HAS], ['연간모집여부', '연간 모집', YES], ['1차선발여부', '1차 선발', HAS], ['직업계고모집여부', '직업계고 모집', YES]]) {
       const codes = [...new Set(Object.values(c[field] ?? {}).filter(v => v?.trim()))];
-      out[label] = codes.length === 1 && yesNo(codes[0]) ? yesNo(codes[0]) : '자료에 없음';
+      out[label] = codes.length === 1 && words[codes[0]] ? words[codes[0]] : '자료에 없음';
     }
     const [low, high] = [bound(c.연령?.최저), bound(c.연령?.최고)];
     out.연령 = low || high ? value(`${t} · 연령`, `${low ? `${low}세 이상` : ''}${low && high ? ' ' : ''}${high ? `${high}세 이하` : ''}`, d1Meta) : '자료에 없음';
@@ -175,7 +177,7 @@ export function createAgentTools(context, catalog) {
   function summary(p) {
     if (!p.specialty) return { 안내: FALLBACK.unjoinedNote };
     const s = schedule(p), sel = selection(p);
-    return { '자료 내 최신 회차': s['자료 내 최신 회차'], 일정: s.일정, '면접 실시': sel['면접 실시'], '연간 모집': sel['연간 모집'] };
+    return { '자료 내 최신 회차': s['자료 내 최신 회차'], 일정: s.일정, 면접: sel.면접, '연간 모집': sel['연간 모집'] };
   }
 
   function search({ query = '', branch } = {}) {
@@ -336,12 +338,17 @@ export function createAgentTools(context, catalog) {
     },
     preload,
     // 답변에 이름이 나온 특기 중 상세 화면이 있는 것. 답변에 군 이름이 있으면 그 군의 특기만 남긴다.
+    // '공군 정보보호병'처럼 군과 함께 적힌 특기를 먼저 고르고, 이름만 적힌 특기는 같은 이름이 없을 때만 더한다.
     mentioned(text) {
-      const found = [...new Map([...refs.values()].filter(p => detailIds.has(p.id) && text.includes(p.특기명))
+      const all = [...new Map([...refs.values()].filter(p => detailIds.has(p.id) && text.includes(p.특기명))
         .map(p => [`${p.군}|${p.특기명}`, p])).values()];
+      const strong = all.filter(p => new RegExp(`${p.군}(?:대)?\\s*${p.특기명.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text));
+      const strongNames = new Set(strong.map(p => p.특기명));
       const branches = findBranches(text);
-      const inBranch = found.filter(p => branches.includes(p.군));
-      return inBranch.length ? inBranch : found;
+      let weak = all.filter(p => !strongNames.has(p.특기명) && !strong.includes(p));
+      const inBranch = weak.filter(p => branches.includes(p.군));
+      if (inBranch.length) weak = inBranch;
+      return [...strong, ...weak];
     },
   };
 }

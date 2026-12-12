@@ -47,6 +47,8 @@ test('only problem sentences are removed: invented numbers, unknown ids, links a
   assert.equal(result.plain, '사이버작전병 접수는 2026년 9월 30일 14:00에 시작해요.\n- K239포병도 함께 살펴보세요.\n9월 30일에 시작하니 미리 준비해 보세요.');
   assert.equal(result.dropped, 6);
   assert.match(result.html, /<ul><li>K239포병도/);
+  // 모델이 답변에 적은 특기 ref는 괄호째 지운다.
+  assert.equal(finalizeAgentAnswer('- **전자계산** ({s2})\n- **공군 정보보호병({s5})**: 면접이 있어요.', { values }).plain, '- 전자계산\n- 공군 정보보호병: 면접이 있어요.');
   // 남는 문장이 없으면 실패로 보고 기존 방식으로 넘긴다.
   assert.equal(finalizeAgentAnswer('합격 가능성이 높아요. 1500명이에요.', { values }), null);
   assert.equal(finalizeAgentAnswer('', { values }), null);
@@ -61,7 +63,7 @@ test('tools read the official copies and register numeric values as placeholders
   const preload = tools.preload('육군 사이버작전병 면접 있어?');
   const found = preload['질문에 나온 특기'][0];
   assert.equal(found.특기명, '사이버작전병');
-  assert.equal(found.요약['면접 실시'], '아니요');
+  assert.equal(found.요약.면접, '없음');
   assert.equal(found.요약.일정['접수 시작'].값, '2026년 9월 30일 14:00');
   assert.equal(tools.values.get(found.요약.일정['접수 시작'].id).label, '육군 사이버작전병 · 접수 시작');
 
@@ -112,7 +114,8 @@ test('agent loop runs tools in the app, echoes model parts with signatures and f
   assert.equal(result.rounds, 2);
   assert.match(result.plain, /^공군 정보보호병 자료 내 최신 회차 접수는 \d{4}년/);
   const html = renderAgentAnswer(result, { tools, mentioned: tools.mentioned(result.plain) });
-  assert.match(html, /정보보호병 상세 보기/);
+  assert.match(html, /공군 정보보호병 상세 보기/);
+  assert.doesNotMatch(html, /(육군|해군) 정보보호병 상세 보기/);
   assert.match(html, /답변에 넣은 공식 값 1개/);
 
   // 계속 도구만 부르면 마지막 차례에 final=true를 보내고, 그래도 글이 없으면 실패로 본다.

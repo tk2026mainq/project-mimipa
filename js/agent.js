@@ -99,8 +99,10 @@ function renderInline(text, values, used) {
 }
 
 // 자리표시 뒤 조사를 고치고 표식으로 바꾼다. 반환 값은 표식(\0v3\1)이 들어간 글.
+// 특기 ref(s1 등)는 도구 호출용이라 답변에서는 괄호째 지운다.
+const REF = /\s*[(（]\s*(?:ref\s*[:：]?\s*)?(?:\{\{?\s*s\d+\s*\}?\}|s\d+)\s*[)）]|\{\{?\s*s\d+\s*\}?\}|\[\s*s\d+\s*\]/gi;
 function markPlaceholders(raw, values) {
-  let text = raw.replace(PLACEHOLDER, (_, a, b, c) => `\u0000${(a || b || c).toLowerCase()}\u0001`);
+  let text = raw.replace(REF, '').replace(PLACEHOLDER, (_, a, b, c) => `\u0000${(a || b || c).toLowerCase()}\u0001`);
   text = text.replace(/\u0000(v\d+)\u0001([가-힣]{1,3})/g, (whole, id, after) => {
     const entry = values.get(id);
     const match = entry && PARTICLE_AFTER.exec(after);
@@ -165,7 +167,8 @@ async function post(url, body, fetcher, ms) {
     const deadline = new Promise(resolve => { timer = setTimeout(() => { controller.abort(); resolve(null); }, ms); });
     const request = (async () => {
       const response = await fetcher(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit',
+        // same-origin: 보호된 Vercel 미리보기에서도 로그인 쿠키로 같은 주소의 /api/answer를 부를 수 있게 한다(앱은 쿠키를 쓰지 않는다).
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
         referrerPolicy: 'no-referrer', redirect: 'error', signal: controller.signal, body,
       });
       return response.ok ? await response.json() : null;
