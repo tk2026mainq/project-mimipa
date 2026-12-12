@@ -748,7 +748,7 @@ body:not([data-branch]) .landing-mimi [data-hat="army"], body[data-branch="army"
 .landing-hello { display: inline-block; background: white; border: 1px solid #dbe3fb; border-radius: 1rem; padding: .5rem 1rem; box-shadow: var(--shadow); font-size: .95rem; margin-bottom: 1.2rem; position: relative; }
 .landing-hello::before { content: ""; position: absolute; top: -7px; left: 50%; width: 12px; height: 12px; background: white; border-left: 1px solid #dbe3fb; border-top: 1px solid #dbe3fb; transform: translateX(-50%) rotate(45deg); }
 .landing h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); color: var(--navy); margin-bottom: 1rem; }
-/* 위장무늬 배경 위에서도 읽히도록 본문 글자를 진하게 하고, 반투명 흰 바탕을 깐다(강인 피드백, 2026-12-11). */
+/* 위장무늬 배경 위에서도 읽히도록 본문 글자를 진하게 하고, 반투명 흰 바탕을 깐다(팀 피드백, 2026-12-11). */
 .landing-sub { color: #2b3852; max-width: 34rem; font-size: 1.08rem; line-height: 1.7; font-weight: 500; background: #ffffffcc; border-radius: .9rem; padding: .7rem 1.1rem; box-shadow: 0 2px 12px #1b2a4a14; word-break: keep-all; }
 .landing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; margin: 2rem 0 1rem; }
 .landing-actions .button { min-width: 13rem; }

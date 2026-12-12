@@ -1,0 +1,29 @@
+name: 자료 오류 신고
+description: 화면의 특기 정보·일정·조건이 병무청 공식 자료와 다를 때
+title: "[자료] "
+labels: ["자료 오류"]
+body:
+  - type: markdown
+    attributes:
+      value: 공개 저장소입니다. 실명, 연락처, 신체검사 결과 같은 개인정보는 적지 마세요.
+  - type: input
+    id: specialty
+    attributes:
+      label: 군과 군사특기
+      placeholder: 예) 육군 SW개발병
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: 미미파에 나온 내용
+      description: 어느 화면의 어떤 값이 다른지 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: official
+    attributes:
+      label: 공식 자료의 내용과 링크
+      description: 병무청 공고나 안내 페이지 링크, 확인한 날짜를 적어 주세요.
+    validations:
+      required: true
