@@ -6,13 +6,16 @@ import { parsePage, normalize, matchStatus, latestStatusRounds, FIELD_MAP, FIELD
 
 export const D3_URL = 'https://apis.data.go.kr/1300000/MJBGJWJeopSuHH4/list';
 const ROWS = 1000, MAX_PAGES = 30, CONCURRENCY = 4, TTL = 10 * 60_000;
+// 2026-12-12 운영 확인: 공공데이터포털이 1,000행 한 페이지에 6초 넘게 걸려 모든 요청이 시간 초과(502)로 끝났다.
+// 페이지당 20초, 전체 45초까지 기다린다. vercel.json의 maxDuration(60초)보다 짧아야 한다.
+export const PAGE_TIMEOUT_MS = 20_000, OVERALL_TIMEOUT_MS = 45_000;
 
 async function fetchAll(key, fetcher, timeoutSignal) {
-  const overallSignal = timeoutSignal(11_000);
+  const overallSignal = timeoutSignal(OVERALL_TIMEOUT_MS);
   const controller = new AbortController();
   async function fetchPage(page) {
     const url = `${D3_URL}?serviceKey=${encodeURIComponent(key)}&pageNo=${page}&numOfRows=${ROWS}`;
-    const signal = AbortSignal.any([timeoutSignal(6_000), overallSignal, controller.signal]);
+    const signal = AbortSignal.any([timeoutSignal(PAGE_TIMEOUT_MS), overallSignal, controller.signal]);
     const res = await fetcher(url, { signal, redirect: 'error' });
     if (!res.ok) throw new Error('접수현황 요청 실패');
     return parsePage(await res.text());
@@ -83,6 +86,11 @@ export function createStatusHandler({
         'Cache-Control': `public, max-age=0, s-maxage=${secondsLeft}`,
       } });
     } catch {
+      // 새로 받아 오기에 실패해도 예전에 받아 둔 사본이 있으면 그 조회 시각과 함께 보여 준다(화면에 조회 시각이 표시됨).
+      if (cache) return Response.json({
+        ok: true, stale: true, confirmed, source: STATUS_SOURCE, fetchedAt: cache.fetchedAt,
+        rows: confirmed ? latestStatusRounds(matchStatus(cache.rows, position)) : [],
+      }, { headers });
       return Response.json({ ok: false, reason: 'upstream' }, { status: 502, headers });
     }
   };
