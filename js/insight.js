@@ -39,10 +39,10 @@ export async function buildProfileInsight(profile, { d1, manifest, store, positi
   const picks = joined.filter(r => r.links.some(l => l.relation === '직접')).slice(0, TOP);
 
   const fProfile = add('내 프로필', profileLabel(profile), { source: URLS.d2, fetchedAt: manifest.meta.fetchedAt });
-  const fTotal = add(`${profile.branch} 연결 특기 수`, `${main.length}개`, manifest.meta);
-  const fDirect = add(`${profile.branch} 직접 관련 특기 수`, `${direct.length}개`, manifest.meta);
+  const fTotal = add(`${profile.branch} 연결 군사특기 수`, `${main.length}개`, manifest.meta);
+  const fDirect = add(`${profile.branch} 직접 관련 군사특기 수`, `${direct.length}개`, manifest.meta);
   const groupIds = sortedGroups.map(([name, n]) => add(`모집구분 · ${name}`, `${n}개`, d1.meta));
-  const otherIds = BRANCHES.filter(b => b !== profile.branch).map(b => add(`${b} 연결 특기 수`, `${counts[b].length}개`, manifest.meta));
+  const otherIds = BRANCHES.filter(b => b !== profile.branch).map(b => add(`${b} 연결 군사특기 수`, `${counts[b].length}개`, manifest.meta));
   const pickIds = picks.map(({ position: p }) => {
     const r = latestReceipt(p.specialty);
     const parts = [p.모집구분, r ? `최근 접수 ${formatKoreanDate(r.접수시작, true)} ~ ${formatKoreanDate(r.접수종료, true)}` : '', interview(p.specialty) ? `면접 ${interview(p.specialty)}` : ''].filter(Boolean);
@@ -52,7 +52,7 @@ export async function buildProfileInsight(profile, { d1, manifest, store, positi
   if (!profile.selected.length) return null;
   const others = BRANCHES.filter(b => b !== profile.branch).map(b => `${b} ${counts[b].length}개`).join(', ');
   const insight = [
-    `<p>프로필에 담은 ${profile.selected.length}개와 연결된 <strong>${escape(profile.branch)} 특기는 ${main.length}개</strong>예요. 그중 ${direct.length}개는 직접 관련으로 표시돼 있어요.</p>`,
+    `<p>프로필에 담은 ${profile.selected.length}개와 연결된 <strong>${escape(profile.branch)} 군사특기는 ${main.length}개</strong>예요. 그중 ${direct.length}개는 직접 관련으로 표시돼 있어요.</p>`,
     sortedGroups.length ? `<p>모집 조건 정보가 있는 후보를 모집구분으로 나누면 <strong>${escape(sortedGroups[0][0])}</strong>이 ${sortedGroups[0][1]}개로 가장 많아요.</p>` : '',
     picks.length ? `<p>먼저 살펴볼 만한 직접 관련 후보예요.</p><ul class="advice-picks">${picks.map(({ position: p }) => `<li><a href="#/position/${encodeURIComponent(p.id)}">${escape(p.특기명)}</a> <small>${escape(p.모집구분)}</small></li>`).join('')}</ul>` : '',
     `<p>다른 군도 비교해 보세요: ${escape(others)}.</p>`,

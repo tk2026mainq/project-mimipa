@@ -91,7 +91,7 @@ test('deterministic extraction preserves the official name, independent mentions
 test('P01 and P02 use exact D2 connections, counts, real name examples, and full-list links', async () => {
   const selection = { type: '전공', name: '컴퓨터공학' };
   const p1 = await compile('P01', { branch: '육군', selection });
-  for (const expected of [selection.name, '육군 특기 후보', '특기코드', URLS.search, URLS.d2, '2026년 11월 30일']) assert(p1.includes(expected));
+  for (const expected of [selection.name, '육군 군사특기 후보', '특기코드', URLS.search, URLS.d2, '2026년 11월 30일']) assert(p1.includes(expected));
   const p2 = await compile('P02', { targets: [ai] });
   for (const expected of ['AI·데이터개발병', '전공', '자격', '전체 목록', URLS.requirements, URLS.d2, '2026년 11월 30일']) assert(p2.includes(expected));
   const sample = [{ name: '가', type: '전공' }, { name: '나', type: '전공' }, { name: '다', type: '전공' }, { name: '라', type: '전공' }, { name: '가', type: '전공' }];
@@ -113,7 +113,7 @@ test('P03–P07 show original conditions, shared comparisons, Y/N, and latest nu
   assert(!p3.includes('면접실시여부'));
   assert(!p3.includes('4급 이하'));
   const p4 = await compile('P04', { targets: [ai, unknown] });
-  for (const expected of ['특기 비교표', ai.특기명, unknown.특기명, FALLBACK.compare, '전공·자격 연결', URLS.d1, URLS.d2]) assert(p4.includes(expected));
+  for (const expected of ['군사특기 비교표', ai.특기명, unknown.특기명, FALLBACK.compare, '전공·자격 연결', URLS.d1, URLS.d2]) assert(p4.includes(expected));
   assert.equal((p4.match(/<th scope="col">/g) ?? []).length, 3);
   const p5 = await compile('P05', { targets: [ai] });
   const p6 = await compile('P06', { targets: [ai] });
@@ -155,7 +155,7 @@ test('all data fallbacks preserve the exact documented message and source footer
   assert((await compile('P05', { targets: [conflicted] })).includes(FALLBACK.conflict));
   const partial = await compile('P04', { targets: [ai, unknown] }, { ...context, store: { async specialtyNames() { throw Error('offline'); } } });
   assert(partial.includes('일부 연결 자료를 불러오지 못했습니다'));
-  assert(partial.includes('특기 비교표'));
+  assert(partial.includes('군사특기 비교표'));
 });
 
 test('P13 preserves sources on a failed profile lookup and can retry the same selection', async () => {
@@ -171,7 +171,7 @@ test('P13 preserves sources on a failed profile lookup and can retry the same se
   hasFooter(fallback);
   const answer = await buildProfileInsight(profile, inputs);
   assert.match(answer.body, /컴퓨터공학/);
-  assert.match(answer.insight, /육군 특기는 83개/);
+  assert.match(answer.insight, /육군 군사특기는 83개/);
 });
 
 test('P08 directs status questions to the detail panel and official menu without fetching or quoting figures', async t => {

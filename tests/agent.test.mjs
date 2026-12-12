@@ -84,7 +84,7 @@ test('tools read the official copies and register numeric values as placeholders
 
   const byName = await tools.run('find_specialties_by_qualification', { name: '컴퓨터공학', branch: '육군' });
   assert.equal(byName.공식이름, '컴퓨터공학');
-  assert.equal(byName.군별[0]['연결된 특기 수'].값, '83개');
+  assert.equal(byName.군별[0]['연결된 군사특기 수'].값, '83개');
   const vague = await tools.run('find_specialties_by_qualification', { name: '정보' });
   assert.ok(vague.후보.length > 1);
 
@@ -114,7 +114,7 @@ test('agent loop runs tools in the app, echoes model parts with signatures and f
   assert.deepEqual(sent[1].body.contents[1], { role: 'model', parts: replies[0].parts });
   assert.equal(sent[1].body.contents[2].parts[0].functionResponse.name, 'search_specialties');
   assert.ok(sent[1].body.contents[2].parts[0].functionResponse.response.결과);
-  assert.deepEqual(progress, ['‘정보보호병’ 특기를 찾고 있어요']);
+  assert.deepEqual(progress, ['‘정보보호병’ 군사특기를 찾고 있어요']);
   assert.equal(result.rounds, 2);
   assert.match(result.plain, /^공군 정보보호병 자료 내 최신 회차 접수는 \d{4}년/);
   const html = renderAgentAnswer(result, { tools, mentioned: tools.mentioned(result.plain) });
