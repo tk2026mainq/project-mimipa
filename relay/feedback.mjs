@@ -12,7 +12,7 @@ export const NAME_MAX = 20;
 export const PER_IP_PER_WINDOW = 3;
 export const IP_WINDOW_MS = 10 * 60_000;
 export const GLOBAL_PER_HOUR = 60;
-const MAX_BYTES = 4 * 1024;
+const MAX_BYTES = 16 * 1024; // 상세 모드 5칸 × 500자(한글 3바이트)까지
 const PAGES = new Set(['시작 화면', '입대 안내', '내 프로필', '군사특기 찾기', '후보 목록', '비교함', '군사특기 상세', '미미에게 묻기', '기타']);
 
 export const DEFAULT_REPO = 'tk2026mainq/mimipa-feedback';
@@ -57,30 +57,60 @@ export function serverContext(env = {}, time = Date.now()) {
   };
 }
 
-// 받은 글을 검사하고 알림 한 건의 글로 만든다. 문제가 있으면 null.
-export function feedbackText(payload, server = serverContext()) {
+// 화면(js/feedback.js)과 같은 목록이어야 한다.
+export const TOPICS = ['화면·디자인', '안내문·문구', '군사특기 자료', '미미 답변', '기능 제안', '오류', '기타'];
+export const SITUATIONS = ['입대 예정', '입대 고민 중', '가족·지인이 입대 예정', '복무 중', '군필(전역)', '해당 없음'];
+export const ITEM_LIMIT = 5;
+
+// 받은 글을 검사하고 올릴 이슈 목록으로 만든다(간단 모드 1건, 상세 모드는 주제별 칸마다 1건). 문제가 있으면 null.
+export function feedbackIssues(payload, server = serverContext()) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  const message = typeof payload.message === 'string' ? payload.message.replace(/\r\n?/g, '\n').trim() : '';
-  const name = typeof payload.name === 'string' ? payload.name.replace(/\s+/g, ' ').trim() : '';
-  if ([...message].length < MESSAGE_MIN || [...message].length > MESSAGE_MAX || [...name].length > NAME_MAX) return null;
   // 제어 문자는 빼고(줄바꿈·탭 제외) 넘긴다.
-  const clean = text => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+  const clean = text => text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+  const okText = text => typeof text === 'string' && [...clean(text)].length >= MESSAGE_MIN && [...clean(text)].length <= MESSAGE_MAX;
+  const name = typeof payload.name === 'string' ? clean(payload.name.replace(/\s+/g, ' ')) : '';
+  if ([...name].length > NAME_MAX) return null;
+  const detail = payload.mode === 'detail';
+  let items;
+  if (detail) {
+    if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > ITEM_LIMIT) return null;
+    if (!payload.items.every(item => item && TOPICS.includes(item.topic) && okText(item.message))) return null;
+    items = payload.items.map(item => ({ topic: item.topic, message: clean(item.message) }));
+  } else {
+    if (!okText(payload.message)) return null;
+    items = [{ topic: '', message: clean(payload.message) }];
+  }
+  const answers = payload.answers && typeof payload.answers === 'object' ? payload.answers : {};
+  const situation = SITUATIONS.includes(answers.situation) ? answers.situation : '';
+  const helpful = Number.isInteger(answers.helpful) && answers.helpful >= 1 && answers.helpful <= 10 ? answers.helpful : null;
+
   const page = PAGES.has(payload.page) ? payload.page : '기타';
   const c = clientContext(payload.context);
   const device = [c.device, c.viewport, c.browser].filter(Boolean).join(' · ') || '알 수 없음';
-  const body = clean(message);
-  const oneLine = body.replace(/\s+/g, ' ');
-  const title = `[${page}] ${[...oneLine].length > 40 ? `${[...oneLine].slice(0, 40).join('')}…` : oneLine}`.replace(/@/g, '@\u200b');
-  const text = [
-    body.split('\n').map(line => `> ${plainMarkdown(line)}`).join('\n'), '',
-    `**보낸 사람**: ${plainMarkdown(clean(name)) || '(적지 않음)'}`, '',
+  const state = [
     '#### 보낸 때 상태(자동)',
     `- 화면: ${page}${c.route ? ` (\`${c.route}\`)` : ''}`,
     `- 기기: ${device}`,
     `- 사이트 버전: ${server.commitUrl ? `[${server.version}](${server.commitUrl})` : server.version}`,
     `- 받은 시각: ${server.receivedAt}`,
-  ].join('\n');
-  return { page, title, text };
+    `- 들어온 길: ${payload.via === 'invite' ? '피드백 요청 주소(/feedback)' : '일반 주소'}`,
+  ];
+  const extra = detail ? ['', '#### 추가 질문(선택)',
+    `- 지금 상황: ${situation || '답하지 않음'}`,
+    `- 도움이 될 것 같은 정도: ${helpful ? `${helpful} / 10` : '답하지 않음'}`] : [];
+  const issues = items.map(({ topic, message }, i) => {
+    const oneLine = message.replace(/\s+/g, ' ');
+    const short = [...oneLine].length > 40 ? `${[...oneLine].slice(0, 40).join('')}…` : oneLine;
+    const title = `${detail ? `[상세·${topic}] ` : ''}[${page}] ${short}`.replace(/@/g, '@​');
+    const text = [
+      message.split('\n').map(line => `> ${plainMarkdown(line)}`).join('\n'), '',
+      ...(detail ? [`**주제**: ${topic}${items.length > 1 ? ` (같이 보낸 ${items.length}건 중 ${i + 1}번째)` : ''}`] : []),
+      `**보낸 사람**: ${plainMarkdown(name) || '(적지 않음)'}`, '',
+      ...state, ...extra,
+    ].join('\n');
+    return { title, text };
+  });
+  return { page, issues };
 }
 
 async function readJson(request) {
@@ -118,26 +148,30 @@ export function createFeedback(upstream = fetch, now = Date.now) {
     catch (error) { return reply(error instanceof RangeError ? 413 : 400); }
     // 사람 눈에 보이지 않는 칸(website)이 채워져 있으면 봇으로 보고 조용히 성공한 척한다.
     if (payload && typeof payload.website === 'string' && payload.website.trim()) return reply(200, { ok: true });
-    const feedback = feedbackText(payload, serverContext(env, time));
+    const feedback = feedbackIssues(payload, serverContext(env, time));
     if (!feedback) return reply(400);
+    if (hourTotal + feedback.issues.length > GLOBAL_PER_HOUR) return reply(429);
 
-    entry.count += 1; counts.set(ip, entry); hourTotal += 1;
+    entry.count += 1; counts.set(ip, entry); hourTotal += feedback.issues.length;
+    // 상세 모드는 칸마다 이슈 하나. 순서대로 올리고, 하나라도 실패하면 502(앞의 것은 이미 올라감).
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), 20_000);
     try {
-      const result = await upstream(target.url, {
-        method: 'POST', signal: controller.signal, redirect: 'error',
-        headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${target.token}`, 'content-type': 'application/json',
-          'user-agent': 'mimipa-feedback', 'x-github-api-version': '2022-11-28' },
-        body: JSON.stringify({ title: feedback.title, body: feedback.text }),
-      });
-      if (!result.ok) {
-        // 원인 확인용(Vercel 로그). GitHub 오류 메시지만 남기고 토큰·피드백 내용은 남기지 않는다.
-        const detail = await result.json().then(data => data?.message, () => '').catch(() => '');
-        console.error(`feedback: GitHub ${result.status} ${String(detail || '').slice(0, 160)}`);
-        return reply(502);
+      for (const issue of feedback.issues) {
+        const result = await upstream(target.url, {
+          method: 'POST', signal: controller.signal, redirect: 'error',
+          headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${target.token}`, 'content-type': 'application/json',
+            'user-agent': 'mimipa-feedback', 'x-github-api-version': '2022-11-28' },
+          body: JSON.stringify({ title: issue.title, body: issue.text }),
+        });
+        if (!result.ok) {
+          // 원인 확인용(Vercel 로그). GitHub 오류 메시지만 남기고 토큰·피드백 내용은 남기지 않는다.
+          const detail = await result.json().then(data => data?.message, () => '').catch(() => '');
+          console.error(`feedback: GitHub ${result.status} ${String(detail || '').slice(0, 160)}`);
+          return reply(502);
+        }
       }
-      return reply(200, { ok: true });
+      return reply(200, { ok: true, count: feedback.issues.length });
     } catch (error) { console.error(`feedback: ${error?.name || 'error'}`); return reply(502); }
     finally { clearTimeout(timer); }
   };
