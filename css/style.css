@@ -489,14 +489,12 @@ main, .site-footer { position: relative; z-index: 1; }
 .cart-head { gap: .6rem; }
 .cart-head h2 { min-width: 0; }
 .cart-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-rename-open { flex-shrink: 0; min-height: 36px; }
 .profile-rename { display: flex; gap: .4rem; width: 100%; }
 .profile-rename input { flex: 1; min-width: 0; min-height: 44px; padding: .4rem .7rem; border: 2px solid var(--green); border-radius: .6rem; font-size: 1rem; font-weight: 700; color: var(--navy); }
 .profile-rename .button { min-height: 44px; padding: .4rem .9rem; }
-.cart-links { flex-wrap: wrap; gap: 0 .8rem; }
-.cart-links a, .cart-actions .text-link { white-space: nowrap; }
-.cart-actions { display: inline-flex; align-items: center; gap: .3rem; margin-left: auto; }
-.cart-actions .dot { color: #b8c0d0; }
+.cart-tools { display: inline-flex; align-items: center; gap: .25rem; flex-shrink: 0; }
+.cart-tools .text-link { min-height: 36px; font-size: .8rem; white-space: nowrap; }
+.cart-tools .dot { color: #b8c0d0; }
 .text-link.danger:hover { color: #b3261e; }
 .profile-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin-bottom: .6rem; }
 .profile-picker label { font-size: .85rem; font-weight: 700; color: var(--navy); }

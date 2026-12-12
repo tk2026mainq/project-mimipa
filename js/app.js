@@ -1,12 +1,12 @@
 import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, enterSuggestion, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
+import { PROFILES_KEY, LEGACY_PROFILE_KEY, PROFILE_LIMIT, PROFILE_NAME_MAX, emptyStore, readStore, activeProfile, legacyValue, addProfile, switchProfile, renameProfile, removeProfile, updateActive } from './profiles.js';
 import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate, formatStatusMonth } from './status.js';
 import { createSimilarityClient } from './ai.js';
 import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
 import { createAdviceScreen } from './advice-screen.js';
 import { createMascot, mimiSvg } from './mascot.js';
 import { renderGuide } from './guide.js';
-import { PROFILES_KEY, LEGACY_PROFILE_KEY, PROFILE_LIMIT, PROFILE_NAME_MAX, emptyStore, readStore, activeProfile, legacyValue, addProfile, switchProfile, renameProfile, removeProfile, updateActive } from './profiles.js';
 import { escape, URLS, link, official, raw, dateMarkup, source, sourcesBox, sourceFootnote, identity, recruitment, schedule, conditionBadges, evidenceSummary, evidence, rawConditions, compareTable } from './view.js';
 
 const main = document.querySelector('#main');
@@ -184,18 +184,13 @@ function profileCart() {
   const name = activeName();
   const title = renamingProfile
     ? `<form class="profile-rename" data-profile-rename><label class="sr-only" for="profile-name">프로필 이름</label><input id="profile-name" name="profileName" value="${escape(name)}" maxlength="${PROFILE_NAME_MAX}" autocomplete="off" enterkeyhint="done"><button type="submit" class="button primary">저장</button></form>`
-    : `<h2><span class="cart-name">${escape(name)}</span> <span class="cart-count">${conditions.selected.length}</span></h2><button type="button" class="text-link profile-rename-open" data-profile-rename-open aria-label="${escape(name)} 이름 바꾸기">이름 바꾸기</button>`;
-  const links = [
-    conditions.selected.length ? '<a href="#/advice" data-profile-advice>AI 맞춤 조언 받기 →</a>' : '<span></span>',
-    [conditions.selected.length ? '<button type="reset" form="profile-form" class="text-link">비우기</button>' : '',
-      profiles.profiles.length > 1 ? `<button type="button" class="text-link danger" data-profile-delete>이 프로필 지우기</button>` : ''].filter(Boolean).join('<span class="dot" aria-hidden="true">·</span>'),
-  ];
+    : `<h2><span class="cart-name">${escape(name)}</span> <span class="cart-count">${conditions.selected.length}</span></h2><span class="cart-tools"><button type="button" class="text-link" data-profile-rename-open aria-label="${escape(name)} 이름 바꾸기">이름 바꾸기</button>${profiles.profiles.length > 1 ? `<span class="dot" aria-hidden="true">·</span><button type="button" class="text-link danger" data-profile-delete aria-label="${escape(name)} 프로필 지우기">지우기</button>` : ''}</span>`;
   return `${profileSwitcher()}<div class="cart-head">${title}</div>
     ${groups.length ? groups.map(([type, items]) => `<section class="cart-group"><h3>${escape(type)}</h3><ul>${items.map(([s, i]) => `<li><span>${escape(s.name)}</span><button type="button" class="cart-remove" data-remove-name="${i}" aria-label="${escape(s.name)} 빼기">×</button></li>`).join('')}</ul></section>`).join('')
       : '<div class="cart-empty"><span aria-hidden="true">＋</span><p>전공·자격증·면허를 검색해 <strong>담아</strong> 보세요. 여러 개 담을수록 더 많은 특기를 찾을 수 있어요.</p></div>'}
     <p class="cart-saved" role="status">${saved}</p>
     <button class="button primary large cart-submit" type="submit" form="profile-form">${conditions.selected.length ? `이 프로필로 특기 찾기` : `${escape(conditions.branch)} 특기 전체 보기`}</button>
-    ${links[1] || conditions.selected.length ? `<div class="cart-links">${links[0]}<span class="cart-actions">${links[1]}</span></div>` : ''}`;
+    ${conditions.selected.length ? '<div class="cart-links"><a href="#/advice" data-profile-advice>AI 맞춤 조언 받기 →</a><button type="reset" form="profile-form" class="text-link">프로필 비우기</button></div>' : ''}`;
 }
 function nameSearch() {
   const nameReady = namesState?.status === 'ready';
@@ -216,7 +211,7 @@ function renderLanding() {
     <div class="landing-mimi" aria-hidden="true">${mimiSvg()}</div>
     <p class="landing-hello">안녕하세요, 저는 <strong>미미</strong>예요!</p>
     <h1>내 전공·자격증과 연결된<br>군 특기를 함께 찾아요</h1>
-    <p class="landing-sub">병무청 공공데이터로 육군·해군·공군·해병의 특기를 찾고, 모집 조건과 일정을 비교해요.${ready ? ` 지난번에 담아 둔 ${profiles.profiles.length > 1 ? `${escape(profileLabel())}` : '프로필'}(${conditions.selected.length}개)이 있어요.` : ''}</p>
+    <p class="landing-sub">병무청 공공데이터로 육군·해군·공군·해병의 특기를 찾고, 모집 조건과 일정을 비교해요.${ready ? ` 지난번에 담아 둔 프로필(${conditions.selected.length}개)이 있어요.` : ''}</p>
     <div class="landing-actions">
       <button type="button" class="button primary large" data-start="guided">미미와 함께 시작하기</button>
       <a class="button secondary large" href="${ready ? '#/search' : '#/profile'}" data-start="direct">바로 시작하기</a>
@@ -369,7 +364,7 @@ async function fillStatus(panel, position) {
 }
 function renderDetail(p) {
   return `<a class="back-link" href="#/candidates">후보 목록으로 돌아가기</a><section class="page-heading"><span class="eyebrow">${escape(p.군)} · ${escape(p.모집구분 || (p.specialty ? '모집구분 확인 필요' : FALLBACK.unjoined))}</span><h1>${escape(p.특기명)}</h1><div class="detail-identity">${identity(p, manifest.meta)}</div><div class="actions">${compareButton(p)}<a class="button primary" href="#/compare">비교함 보기</a></div></section>
-    <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>${escape(profileLabel())}과의 연결 근거</h2>${evidenceSlot(p, true)}</section>
+    <div class="detail-grid"><section class="panel detail-panel"><h2>모집구분</h2>${recruitment(p, d1.meta, manifest.meta)}<h2>내 프로필과의 연결 근거</h2>${evidenceSlot(p, true)}</section>
     <section class="panel detail-panel"><h2>모집일정 · 자료 내 최신 회차</h2><h3>접수기간 <span class="optional">한국시간</span></h3>${schedule(p, d1.meta, '접수', false)}<h3>입영시기 <span class="optional">월 단위</span></h3>${schedule(p, d1.meta, '입영', false)}${official(URLS.plan, '현재 모집계획 확인')}</section>
     <section class="panel detail-panel full-width"><h2>최근 접수현황 <span class="optional">병무청 자료</span></h2><div id="status-content" aria-live="polite"><p>접수현황을 불러오는 중입니다.</p></div></section>
     <section class="panel detail-panel full-width"><h2>모집 조건 원문</h2>${rawConditions(p, d1.meta)}</section>
