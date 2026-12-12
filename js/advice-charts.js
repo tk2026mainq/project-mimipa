@@ -53,7 +53,7 @@ export function renderChart(chart) {
       <path class="chart-mark" d="M${8 + left} ${y + 14}H${8 + right}"/>`;
   }).join('');
   const height = rows.length * 56;
-  const desc = { bar: '막대 길이는 연결된 특기 수에 비례합니다.', range: '항목마다 0부터 해당 최고값까지의 축에 최저·최고 구간을 표시합니다.',
+  const desc = { bar: '막대 길이는 연결된 군사특기 수에 비례합니다.', range: '항목마다 0부터 해당 최고값까지의 축에 최저·최고 구간을 표시합니다.',
     timeline: '자료의 단계 순서입니다. 점 사이 간격은 기간을 나타내지 않습니다.' }[type];
   return `<figure class="advice-chart"><figcaption>${caption}</figcaption>
     <svg role="img" aria-label="${caption}" viewBox="0 0 360 ${height}" width="360" height="${height}">

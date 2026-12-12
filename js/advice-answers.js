@@ -20,7 +20,7 @@ export const pages = {
 const linkOnly = {
   P08: {
     reason: '지원율은 합격 확률을 뜻하지 않습니다.',
-    instruction: '특기 상세 화면의 ‘최근 접수현황’에서 모집인원·접수인원·지원율을 병무청 자료 원문 그대로 볼 수 있습니다. 최신 값은 병무청 군지원 메뉴에서 해당 군과 회차를 선택해 확인해 주세요.',
+    instruction: '군사특기 상세 화면의 ‘최근 접수현황’에서 모집인원·접수인원·지원율을 병무청 자료 원문 그대로 볼 수 있습니다. 최신 값은 병무청 군지원 메뉴에서 해당 군과 회차를 선택해 확인해 주세요.',
     references: [pages.status, pages.statusGuide], checked: '2026-11-30',
   },
   P09: {
@@ -29,7 +29,7 @@ const linkOnly = {
     references: [pages.duties], checked: '2026-11-30',
   },
   P10: {
-    reason: '이 특기의 제출서류 목록을 확인하지 못했습니다. 서류가 필요 없다는 뜻은 아닙니다. 해당 회차 공고와 병무청 안내를 확인해 주세요.',
+    reason: '이 군사특기의 제출서류 목록을 확인하지 못했습니다. 서류가 필요 없다는 뜻은 아닙니다. 해당 회차 공고와 병무청 안내를 확인해 주세요.',
     instruction: '이 앱에는 제출서류 사본이 없습니다. 모집안내에서 군과 모집분야를 선택해 구비서류 항목을 확인해 주세요.',
     references: [pages.guide, pages.plan], checked: '2026-11-30',
   },
@@ -77,7 +77,7 @@ function fallbackResult(pattern, { branch, targets = [] }, { d1, manifest }) {
 
 export function adviceFallback(pattern, slots, context) {
   if (pattern === 'P13') {
-    return paragraph('프로필에 담은 전공·자격·면허와 연결된 특기를 집계하지 못했습니다.') +
+    return paragraph('프로필에 담은 전공·자격·면허와 연결된 군사특기를 집계하지 못했습니다.') +
       officialLinks([pages.search]) + endSources(
         source(context.manifest.meta, '4개 군 · 프로필 연결 집계'),
         source(context.d1.meta, '모집구분·접수 일정 · 자료 내 최신 회차')
@@ -149,12 +149,12 @@ export async function buildAdviceResult(pattern, slots, context) {
       candidates.set(key, `<li>${escape(position.특기명)} <small class="meta">특기코드 ${escape(position.특기코드)} · 관련 구분 ${escape(relations.join(', ') || FALLBACK.unknown)}</small></li>`);
     }
     const list = `<ul class="advice-facts">${[...candidates.values()].join('')}</ul>`;
-    add('연결된 특기', `${branch} · ${selection.name}(${selection.type}) · 고유 특기 ${candidates.size}개`, manifest.meta);
-    add('연결 특기 예시', [...new Set(results.map(({ position }) => position.특기명))].slice(0, 5).join(', '), manifest.meta);
+    add('연결된 군사특기', `${branch} · ${selection.name}(${selection.type}) · 고유 군사특기 ${candidates.size}개`, manifest.meta);
+    add('연결 군사특기 예시', [...new Set(results.map(({ position }) => position.특기명))].slice(0, 5).join(', '), manifest.meta);
     const factIds = recruitmentGroups(results).map(([label, count]) => add(label, `${count}개`, manifest.meta, d1.meta));
-    const chart = { type: 'bar', title: '모집 조건이 연결된 특기 수 · 모집구분별', factIds };
-    return finish(paragraph(`${selection.name}(${selection.type})와 연결된 ${branch} 특기 후보 ${candidates.size}개입니다. 해당 회차의 지원 요건은 공식 공고에서 확인해 주세요.`) +
-      (candidates.size > 10 ? `<details><summary>특기 후보 ${candidates.size}개 펼치기</summary>${list}</details>` : list) +
+    const chart = { type: 'bar', title: '모집 조건이 연결된 군사특기 수 · 모집구분별', factIds };
+    return finish(paragraph(`${selection.name}(${selection.type})와 연결된 ${branch} 군사특기 후보 ${candidates.size}개입니다. 해당 회차의 지원 요건은 공식 공고에서 확인해 주세요.`) +
+      (candidates.size > 10 ? `<details><summary>군사특기 후보 ${candidates.size}개 펼치기</summary>${list}</details>` : list) +
       officialLinks([pages.search]), endSources(source(manifest.meta, d2Scope(branch)),
         factIds.length ? source(d1.meta, `${branch} · 모집구분별 연결 집계`) : ''), [pages.search], chart, true, '해당 회차의 지원 요건은 공식 공고에서 확인해 주세요.');
   }
@@ -184,7 +184,7 @@ export async function buildAdviceResult(pattern, slots, context) {
       if (target.specialty && target.모집구분) factIds.push(add(title(target, false), target.모집구분, d1.meta));
       for (const [type, names] of lists.get(target.id)) add(`${title(target)} · 연결 ${type}`, `${names.size}개`, manifest.meta);
     }
-    const chart = { type: 'list', title: '두 특기의 모집구분', factIds };
+    const chart = { type: 'list', title: '두 군사특기의 모집구분', factIds };
     return finish(paragraph(`${title(targets[0])}와 ${title(targets[1])}를 비교했습니다.`) +
       (partial ? paragraph(FALLBACK.compare) : '') +
       (names.some(result => result.status === 'rejected') ? paragraph('일부 연결 자료를 불러오지 못했습니다. 질문 유형을 다시 선택하면 재시도할 수 있습니다.') : '') +

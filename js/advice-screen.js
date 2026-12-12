@@ -184,7 +184,7 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
       const branches = findBranches(turn.question);
       if (branches.length === 1) return findEligibility(turn, branches[0]);
       return chooseSlot(turn, {
-        label: '어느 군의 특기를 찾으시나요?', all: BRANCHES, preferred: branches, describe: branch => branch,
+        label: '어느 군의 군사특기를 찾으시나요?', all: BRANCHES, preferred: branches, describe: branch => branch,
         accept: branch => findEligibility(turn, branch), searchable: false,
       });
     }
@@ -197,8 +197,8 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
       const preferred = matches.filter(option => all.includes(option));
       if (!all.length) return answer(turn, { targets });
       chooseSlot(turn, {
-        label: count === 1 ? '특기를 선택해 주세요.'
-          : targets.length ? `비교할 다른 특기를 선택해 주세요. 선택됨: ${specialtyLabel(targets[0])}` : '비교할 첫 번째 특기를 선택해 주세요.',
+        label: count === 1 ? '군사특기를 선택해 주세요.'
+          : targets.length ? `비교할 다른 군사특기를 선택해 주세요. 선택됨: ${specialtyLabel(targets[0])}` : '비교할 첫 번째 군사특기를 선택해 주세요.',
         all, preferred, describe: option => specialtyLabel(option, id !== 'P02'),
         accept: target => pickTargets([...targets, target]),
       });
@@ -449,7 +449,7 @@ export function createAdviceScreen(context, catalog, client, reporter = createMi
       <header class="page-heading compact advice-heading"><span class="eyebrow">AI 조언</span><h1>병무청 자료로 답하는 도우미</h1><p>${AGENT_URL ? '미미(AI)가 질문에 맞는 병무청 자료를 직접 찾아 답해요. 숫자·날짜는 앱이 자료에서 그대로 넣어요.' : 'AI는 질문 유형만 분류하고, 답의 내용은 병무청 공식 자료에서 가져와요.'} 지원 자격이나 합격 여부는 판정하지 않아요.</p></header>
       <div class="advice-starter advice-welcome">
         <span class="advice-avatar" aria-hidden="true">미</span>
-        <div class="advice-bubble"><p><strong>안녕하세요, 미미예요!</strong> 전공·자격으로 찾을 수 있는 특기, 면접 여부, 신체조건, 접수 일정 등을 물어보세요. 답은 병무청 자료에서 찾아 드려요.</p>
+        <div class="advice-bubble"><p><strong>안녕하세요, 미미예요!</strong> 전공·자격으로 찾을 수 있는 군사특기, 면접 여부, 신체조건, 접수 일정 등을 물어보세요. 답은 병무청 자료에서 찾아 드려요.</p>
         ${context.profile().selected.length
           ? `<button type="button" class="button primary profile-advice-button" data-profile-advice>내 프로필(${context.profile().selected.length}개)로 맞춤 조언 받기</button>`
           : '<p class="hint"><a href="#/profile">내 프로필에 전공·자격을 담으면</a> 맞춤 조언도 받을 수 있어요.</p>'}

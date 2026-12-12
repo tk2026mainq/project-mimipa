@@ -181,10 +181,10 @@ export function finalizeAgentAnswer(raw, { values, names = new Set(), question =
 
 // ── 대화 진행 ─────────────────────────────────────────────────
 const PROGRESS = {
-  search_specialties: a => a.query ? `‘${a.query}’ 특기를 찾고 있어요` : `${a.branch ?? ''} 특기 목록을 보고 있어요`,
+  search_specialties: a => a.query ? `‘${a.query}’ 군사특기를 찾고 있어요` : `${a.branch ?? ''} 군사특기 목록을 보고 있어요`,
   get_specialty_details: a => `${(Array.isArray(a.topics) && a.topics.length ? a.topics : ['일정', '선발조건']).join('·')} 자료를 확인하고 있어요`,
-  find_specialties_by_qualification: a => `‘${a.name ?? ''}’와 연결된 특기를 찾고 있어요`,
-  my_profile: () => '내 프로필과 연결된 특기를 모으고 있어요',
+  find_specialties_by_qualification: a => `‘${a.name ?? ''}’와 연결된 군사특기를 찾고 있어요`,
+  my_profile: () => '내 프로필과 연결된 군사특기를 모으고 있어요',
   official_guide: () => '공식 안내를 찾고 있어요',
 };
 export const progressText = call => (PROGRESS[call.name] ?? (() => '자료를 찾고 있어요'))(call.args ?? {});

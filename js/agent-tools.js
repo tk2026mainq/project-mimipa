@@ -69,7 +69,7 @@ export function createAgentTools(context, catalog) {
   }
   const title = p => `${p.군} ${p.특기명}`;
   function brief(p) {
-    return { ref: ref(p), 군: p.군, 특기명: p.특기명, 모집구분: p.specialty ? p.모집구분 : '없음(최근 모집 조건 자료에 없는 특기)' };
+    return { ref: ref(p), 군: p.군, 특기명: p.특기명, 모집구분: p.specialty ? p.모집구분 : '없음(최근 모집 조건 자료에 없는 군사특기)' };
   }
 
   function schedule(p) {
@@ -135,7 +135,7 @@ export function createAgentTools(context, catalog) {
   }
 
   async function qualifications(p) {
-    if (p.eligibility === false) return { 전공자격: '지원가능 분야 자료에 없는 특기' };
+    if (p.eligibility === false) return { 전공자격: '지원가능 분야 자료에 없는 군사특기' };
     const list = await store.specialtyNames(manifest, p);
     if (!list.length) return { 전공자격: '자료에 없음' };
     const groups = new Map();
@@ -154,9 +154,9 @@ export function createAgentTools(context, catalog) {
   async function status(p) {
     if (!context.loadStatus) return { 접수현황: '이 화면에서는 불러올 수 없음' };
     const data = await withTimeout(context.loadStatus(p), STATUS_TIMEOUT);
-    if (!data) { links.set(STATUS_PAGE, '병무청 군지원 메뉴'); return { 접수현황: '지금 불러오지 못했어요. 특기 상세 화면의 최근 접수현황이나 병무청 군지원 메뉴에서 확인해야 해요.' }; }
+    if (!data) { links.set(STATUS_PAGE, '병무청 군지원 메뉴'); return { 접수현황: '지금 불러오지 못했어요. 군사특기 상세 화면의 최근 접수현황이나 병무청 군지원 메뉴에서 확인해야 해요.' }; }
     const rows = latestStatusRounds(data.rows ?? []);
-    if (!rows.length) return { 접수현황: '이 특기와 정확히 일치하는 접수현황 자료가 없어요(취업맞춤 특기병이거나 이름·코드가 다를 수 있어요).' };
+    if (!rows.length) return { 접수현황: '이 군사특기와 정확히 일치하는 접수현황 자료가 없어요(취업맞춤 특기병이거나 이름·코드가 다를 수 있어요).' };
     const meta = { source: STATUS_SOURCE, fetchedAt: data.fetchedAt };
     const t = title(p);
     links.set(STATUS_PAGE, '병무청 군지원 메뉴');
@@ -186,12 +186,12 @@ export function createAgentTools(context, catalog) {
   function search({ query = '', branch } = {}) {
     const branches = BRANCHES.includes(branch) ? [branch] : findBranches(String(query));
     const pool = catalog.filter(p => !branches.length || branches.includes(p.군));
-    const q = norm(String(query).replace(/육군|해군|공군|해병대?|특기|보직|병과/g, ''));
+    const q = norm(String(query).replace(/육군|해군|공군|해병대?|군사특기|특기|보직|병과/g, ''));
     if (!q) {
-      if (!branches.length) return { 안내: '군이나 특기 이름 일부를 알려 주면 찾을 수 있어요.' };
+      if (!branches.length) return { 안내: '군이나 군사특기 이름 일부를 알려 주면 찾을 수 있어요.' };
       const listed = pool.filter(p => p.specialty).slice(0, 25);
-      return { 군: branches.join('·'), '모집 조건 자료가 있는 특기 수': value(`${branches.join('·')} · 모집 조건 자료가 있는 특기 수`, `${pool.filter(p => p.specialty).length}개`, d1Meta),
-        '일부 목록': listed.map(brief), 안내: '전체 목록은 앱의 특기 찾기 화면에서 볼 수 있어요.' };
+      return { 군: branches.join('·'), '모집 조건 자료가 있는 군사특기 수': value(`${branches.join('·')} · 모집 조건 자료가 있는 군사특기 수`, `${pool.filter(p => p.specialty).length}개`, d1Meta),
+        '일부 목록': listed.map(brief), 안내: '전체 목록은 앱의 군사특기 찾기 화면에서 볼 수 있어요.' };
     }
     const grams = text => new Set([...Array(Math.max(text.length - 1, 0)).keys()].map(i => text.slice(i, i + 2)));
     const qGrams = grams(q);
@@ -205,7 +205,7 @@ export function createAgentTools(context, catalog) {
       }
       return { p, score: score + (p.specialty ? 0.1 : 0) };
     }).filter(r => r.score >= 0.5).sort((a, b) => b.score - a.score);
-    if (!scored.length) return { 결과: '이름이 비슷한 특기를 찾지 못했어요.', 안내: '다른 낱말로 다시 찾거나, 전공·자격 이름이라면 find_specialties_by_qualification을 쓰세요.' };
+    if (!scored.length) return { 결과: '이름이 비슷한 군사특기를 찾지 못했어요.', 안내: '다른 낱말로 다시 찾거나, 전공·자격 이름이라면 find_specialties_by_qualification을 쓰세요.' };
     const top = scored.slice(0, 8).map(r => r.p);
     return { 찾은수: top.length, 결과: top.map((p, i) => i < 3 ? { ...brief(p), 요약: summary(p) } : brief(p)) };
   }
@@ -278,12 +278,12 @@ export function createAgentTools(context, catalog) {
       const direct = unique.filter(r => r.links.some(l => l.relation === '직접'));
       perBranch.push({
         군: b,
-        '연결된 특기 수': value(`${b} · ${chosen.name}(${chosen.type}) 연결 특기 수`, `${unique.length}개`, d2Meta),
-        '직접 관련 특기 수': value(`${b} · ${chosen.name}(${chosen.type}) 직접 관련 특기 수`, `${direct.length}개`, d2Meta),
+        '연결된 군사특기 수': value(`${b} · ${chosen.name}(${chosen.type}) 연결 군사특기 수`, `${unique.length}개`, d2Meta),
+        '직접 관련 군사특기 수': value(`${b} · ${chosen.name}(${chosen.type}) 직접 관련 군사특기 수`, `${direct.length}개`, d2Meta),
         특기: unique.slice(0, LIST_LIMIT).map(r => ({ ...brief(r.position), 관련: [...new Set(r.links.map(l => l.relation).filter(Boolean))].join('·') || '구분 없음' })),
       });
     }
-    return { 공식이름: chosen.name, 구분: chosen.type, 군별: perBranch.length ? perBranch : '연결된 특기를 찾지 못했어요. 지원 불가라는 뜻은 아니에요.',
+    return { 공식이름: chosen.name, 구분: chosen.type, 군별: perBranch.length ? perBranch : '연결된 군사특기를 찾지 못했어요. 지원 불가라는 뜻은 아니에요.',
       주의: '공식 연결 목록일 뿐 개인의 지원 자격 판정은 아니에요. 해당 회차 공고를 확인해야 해요.' };
   }
 
