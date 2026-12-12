@@ -359,10 +359,11 @@ div.advice-facts { padding-inline-start: 0; }
 .advice-form .button { justify-self: end; }
 @media (max-width: 420px) {
   /* 좁은 화면: 메뉴 5개를 한 줄에 둔다. 더 좁으면 글자를 줄이고, 그래도 모자라면 띄어쓰기 자리에서만 두 줄로 접는다. */
-  .site-header nav { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
-  .site-header nav a { flex: 0 1 auto; padding-inline: .25rem; font-size: .8125rem; gap: .25rem; white-space: nowrap; }
+  .site-header nav { flex-wrap: nowrap; justify-content: space-between; gap: 0; overflow-x: auto; scrollbar-width: none; }
+  .site-header nav a { flex: 0 1 auto; padding-inline: .15rem; font-size: .8125rem; gap: .15rem; white-space: nowrap; }
+  .site-header nav .count { min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem; font-size: .6875rem; }
 }
-@media (max-width: 380px) { .site-header nav a { padding-inline: .2rem; font-size: .75rem; } }
+@media (max-width: 380px) { .site-header nav a { padding-inline: .1rem; font-size: .75rem; } }
 @media (max-width: 340px) { .site-header nav a { white-space: normal; word-break: keep-all; text-align: center; line-height: 1.2; } }
 
 .advice-chart { margin: 1rem 0; padding: 1rem; border: 1px solid var(--line, #e1e6ef); border-radius: .6rem; }
@@ -459,6 +460,7 @@ main, .site-footer { position: relative; z-index: 1; }
 .condition-bar dl { display: flex; flex-wrap: wrap; gap: .6rem 2.2rem; margin: 0; }
 .condition-bar dt { font-size: .75rem; font-weight: 700; color: var(--navy); }
 .condition-bar dd { font-size: .95rem; color: var(--muted); max-width: 28rem; }
+.condition-bar .condition-profile { color: var(--navy); font-weight: 700; }
 .results-layout { display: grid; gap: 1.5rem; align-items: start; }
 .compare-aside { background: #f1f4fa; border: 1px solid #e1e6ef; border-radius: var(--radius); padding: 1.2rem; }
 .compare-aside h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.1rem; color: var(--navy); margin-bottom: .8rem; }

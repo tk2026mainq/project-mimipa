@@ -1,6 +1,6 @@
 import { BRANCHES, FALLBACK, createCatalog, createProfileQueries, filterCandidates, recruitmentGroups, searchNames, enterSuggestion, selectionKey, blendSimilarity, normalizeCompare, toggleCompare, COMPARE_LIMIT } from './logic.js';
 import { createDataStore } from './data.js';
-import { PROFILES_KEY, LEGACY_PROFILE_KEY, PROFILE_LIMIT, PROFILE_NAME_MAX, emptyStore, readStore, activeProfile, legacyValue, addProfile, switchProfile, renameProfile, removeProfile, updateActive } from './profiles.js';
+import { PROFILES_KEY, LEGACY_PROFILE_KEY, PROFILE_LIMIT, PROFILE_NAME_MAX, DEFAULT_PROFILE_NAME, emptyStore, readStore, activeProfile, legacyValue, addProfile, switchProfile, renameProfile, removeProfile, updateActive } from './profiles.js';
 import { STATUS_SOURCE, STATUS_PAGE, COUNT_FIELDS, getStatusPhase, formatStatusDate, formatStatusMonth } from './status.js';
 import { createSimilarityClient } from './ai.js';
 import { adviceCatalog, findBranches, mentionedNames } from './advice.js';
@@ -24,6 +24,8 @@ let profiles = emptyStore();
 let renamingProfile = false;
 const activeName = () => activeProfile(profiles).name;
 // 프로필이 둘 이상일 때만 이름을 붙여 부른다(하나뿐이면 예전처럼 '내 프로필').
+// 프로필이 둘 이상이거나 이름을 바꿨으면 후보 목록 조건 줄에 어느 프로필 결과인지 보여 준다.
+const showProfileName = () => profiles.profiles.length > 1 || activeName() !== DEFAULT_PROFILE_NAME;
 const profileLabel = () => profiles.profiles.length > 1 ? `‘${activeName()}’ 프로필` : '내 프로필';
 function applyActive() {
   const p = activeProfile(profiles);
@@ -279,7 +281,7 @@ function renderCandidates() {
   const results = ai?.status === 'ready' && ai.key === aiKey() ? blendSimilarity(queryState.results, ai.scores) : queryState.results;
   const visible = filterCandidates(results, conditions);
   const header = `<section class="page-heading compact"><h1>군사특기 후보 <span class="heading-count">${queryState.status === 'ready' ? `${visible.length}개` : ''}</span></h1><p>${conditions.selected.length ? '고른 전공·자격 중 하나 이상과 연결된 군사특기예요.' : '선택한 군의 군사특기 전체예요. 전공·자격을 고르면 관련 후보만 볼 수 있어요.'}</p></section>
-    <section class="condition-bar" aria-label="현재 조건"><dl><div><dt>군</dt><dd>${escape(conditions.branch)}</dd></div><div><dt>전공·자격·면허</dt><dd>${conditions.selected.length ? conditions.selected.map(s => escape(s.name)).join(', ') : '선택 안 함'}</dd></div><div><dt>모집구분</dt><dd>${escape(conditions.recruitment || '전체')}</dd></div></dl><a class="button primary" href="#/search">조건 수정하기</a></section>`;
+    <section class="condition-bar" aria-label="현재 조건"><dl>${showProfileName() ? `<div><dt>프로필</dt><dd class="condition-profile">${escape(activeName())}</dd></div>` : ''}<div><dt>군</dt><dd>${escape(conditions.branch)}</dd></div><div><dt>전공·자격·면허</dt><dd>${conditions.selected.length ? conditions.selected.map(s => escape(s.name)).join(', ') : '선택 안 함'}</dd></div><div><dt>모집구분</dt><dd>${escape(conditions.recruitment || '전체')}</dd></div></dl><a class="button primary" href="#/search">조건 수정하기</a></section>`;
   if (queryState.status === 'loading') return header + '<p class="loading" role="status">선택한 이름의 연결 자료를 불러오고 있습니다.</p>';
   if (queryState.status === 'failed') return header + `<section class="empty panel" role="alert"><h2>연결 자료를 불러오지 못했습니다</h2><p>다시 시도해 주세요. 조회 실패로 지원 가능 여부를 판단할 수 없습니다.</p><button class="button primary" data-query-retry>다시 불러오기</button></section>`;
   if (!results.length) return header + `<section class="empty panel"><h2>확인된 연결 결과가 없습니다</h2><p>${FALLBACK.empty}</p>${official(URLS.search, '병무청 지원가능분야 검색')}<a class="button primary" href="#/search">조건 수정</a></section>`;
