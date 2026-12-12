@@ -240,7 +240,7 @@ test('one overall deadline aborts a pending page and returns 502', { timeout: 10
     env,
     timeoutSignal: ms => {
       durations.push(ms);
-      return ms === 11_000 ? deadline.signal : new AbortController().signal;
+      return ms === 45_000 ? deadline.signal : new AbortController().signal;
     },
     fetcher: (_url, { signal }) => {
       if (++calls === 1) return new Response(page('<item/>'.repeat(1000), 1001));
@@ -250,7 +250,7 @@ test('one overall deadline aborts a pending page and returns 502', { timeout: 10
   const pending = handle(request());
   await nextTurn();
   assert.equal(calls, 2);
-  assert.deepEqual(durations, [11_000, 6000, 6000]);
+  assert.deepEqual(durations, [45_000, 20_000, 20_000]);
   deadline.abort();
   const response = await pending;
   assert.equal(response.status, 502);
@@ -315,4 +315,21 @@ test('a failed fetch is retried, then different positions share the full archive
   const fresh = await (await handle(request())).json();
   assert.equal(fresh.fetchedAt, new Date(time).toISOString());
   assert.equal(calls, 3);
+});
+
+test('a failed refresh keeps serving the previous copy with its fetch time', async () => {
+  let at = 0, fail = false;
+  const handle = createStatusHandler({ env, now: () => at, fetcher: async () => {
+    if (fail) return new Response(null, { status: 503 });
+    return new Response(page('', 0));
+  } });
+  const first = await (await handle(request())).json();
+  assert.equal(first.ok, true);
+  at = 11 * 60_000; fail = true;
+  const response = await handle(request());
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.stale, true);
+  assert.equal(body.fetchedAt, first.fetchedAt);
 });
