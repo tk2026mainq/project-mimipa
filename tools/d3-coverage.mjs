@@ -15,7 +15,7 @@ async function get(position) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const t0 = Date.now();
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'mimipa-coverage-check' }, signal: AbortSignal.timeout(15000) });
+      const res = await fetch(url, { headers: { 'User-Agent': 'mimipa-coverage-check' }, signal: AbortSignal.timeout(60000) });
       const body = await res.json().catch(() => null);
       log(`${position.군} ${position.특기코드} ${res.status} ${body?.reason ?? ''} ${Date.now() - t0}ms`);
       if (res.ok && body?.ok) return { ok: true, rows: body.rows ?? [] };
@@ -40,6 +40,7 @@ for (const [branch, cfg] of Object.entries(idx.branches)) {
       모집구분: [...new Set((r.rows ?? []).map(row => row.모집구분).filter(Boolean))],
     });
     if (results.length % 20 === 0) save();
+    if (results.length === 10 && results.every(x => !x.ok)) { log('처음 10개가 모두 실패해 멈춤'); save(); process.exit(1); }
     await sleep(150);
   }
 }
